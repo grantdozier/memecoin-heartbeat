@@ -1,0 +1,47 @@
+# memecoin-heartbeat
+
+The infrastructure for a Solana / pump.fun memecoin that runs on [Heartbeat (hrtbt.fun)](https://hrtbt.fun).
+Heartbeat places one trade per second, paid for by the coin's creator fees. This repo **watches** that
+activity and shows it. It never holds keys, signs, or trades.
+
+```
+ browser ──poll /api/pulse──▶ Cloudflare Worker ──getSignaturesForAddress──▶ Solana RPC (secret URL)
+ (GitHub Pages: EKG site)       │  cron 1/min: flatline check
+                                └─▶ KV (last status) ──▶ Discord/Slack webhook alert
+```
+
+| Path | What |
+|---|---|
+| `index.html`, `style.css`, `app.js`, `config.js` | Static site (GitHub Pages, served from the repo root). A live EKG with one spike per on-chain trade. Zero dependencies. |
+| `worker/` | Cloudflare Worker `heartbeat-api`: `GET /api/pulse`, `GET /health`, and a 1-minute cron job for flatline, recovery, and RPC-error alerts. |
+| `docs/LAUNCH.md` | Launch steps (Heartbeat form or self-launch + fee-split lock). |
+
+Branding is placeholder for now (`config.js` → `NAME`, `TICKER`).
+
+## Why a Worker?
+- **Keeps the RPC key secret.** Free-tier RPC (Helius, QuickNode) URLs carry an API key. It lives in `wrangler secret`, not in the browser.
+- **Coalesces load.** Every visitor polls the Worker, and the Worker makes about one RPC call per `CACHE_SECONDS`.
+- **Flatline alerts.** If trades stop (the Heartbeat wallet runs dry, the fee split breaks, or RPC goes down), you get a webhook message.
+
+## Setup
+
+**Worker** (needs Node ≥ 22 for wrangler):
+```sh
+cd worker
+npx wrangler login
+npx wrangler kv namespace create STATE        # paste the id into wrangler.toml
+npx wrangler secret put RPC_URL               # e.g. Helius mainnet URL with key
+npx wrangler secret put ALERT_WEBHOOK_URL     # optional: Discord or Slack webhook
+npx wrangler deploy
+```
+After launch, set `WATCH_ADDRESS` in `wrangler.toml` to the token mint, then redeploy.
+
+**Site:** set `API_URL` in `config.js` to the Worker URL. Without it, the page runs a demo that is
+**labeled as simulated**. Serve locally with `npx serve .`. To deploy, use GitHub Pages from `main` /
+root, plus a Cloudflare CNAME to `grantdozier.github.io`. On a free account, Pages requires a public repo.
+Once the site has a domain, lock `ALLOWED_ORIGIN` in `wrangler.toml` to it.
+
+## Behavior notes
+- `tradesLastMinute` counts **all** successful txs touching the watched address, not only Heartbeat's. It caps at 100 per poll.
+- Errors are shown as errors. The site and API never report "live" when they couldn't actually check.
+- The footer states plainly that volume includes automated Heartbeat trades. Keep it.

@@ -1,0 +1,22 @@
+name = "heartbeat-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Flatline check every minute
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+WATCH_ADDRESS = ""        # token mint address (set after launch)
+FLATLINE_SECONDS = "30"   # no trade for this long = flatline
+ALLOWED_ORIGIN = "*"      # lock to the site's origin once it has a domain
+CACHE_SECONDS = "2"
+
+# Create with: npx wrangler kv namespace create STATE   (then paste the id below)
+[[kv_namespaces]]
+binding = "STATE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets (never in this file):
+#   npx wrangler secret put RPC_URL            # Helius/QuickNode/etc. URL incl. API key
+#   npx wrangler secret put ALERT_WEBHOOK_URL  # optional Discord/Slack webhook

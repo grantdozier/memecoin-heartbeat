@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Heartbeat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1 id="name">…</h1>
+      <span id="ticker" class="ticker"></span>
+      <span id="status" class="pill">connecting</span>
+    </header>
+
+    <div id="banner" class="banner" hidden></div>
+
+    <section class="monitor">
+      <canvas id="ekg" width="1200" height="300" aria-label="Live trade heartbeat"></canvas>
+      <div class="stats">
+        <div><b id="tpm">–</b><small>trades / min</small></div>
+        <div><b id="since">–</b><small>since last beat</small></div>
+      </div>
+    </section>
+
+    <nav id="links" class="links"></nav>
+
+    <section>
+      <h2>Recent beats</h2>
+      <ol id="recent" class="recent"></ol>
+    </section>
+
+    <footer>
+      Volume shown here includes automated trades from <a href="https://hrtbt.fun" target="_blank" rel="noopener">Heartbeat</a>,
+      paid for by the coin's creator fees. It is not organic buying. Memecoins are highly speculative, and most go to zero.
+      This is not financial advice.
+    </footer>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

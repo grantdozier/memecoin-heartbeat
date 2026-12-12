@@ -1,0 +1,10 @@
+{
+  "name": "heartbeat-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx wrangler dev --test-scheduled",
+    "deploy": "npx wrangler deploy",
+    "tail": "npx wrangler tail"
+  }
+}
