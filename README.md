@@ -38,7 +38,7 @@ After launch, set `WATCH_ADDRESS` in `wrangler.toml` to the token mint, then red
 
 **Site:** set `API_URL` in `config.js` to the Worker URL. Without it, the page runs a demo that is
 **labeled as simulated**. Serve locally with `npx serve .`. To deploy, use GitHub Pages from `main` /
-root, plus a Cloudflare CNAME to `grantdozier.github.io`. On a free account, Pages requires a public repo.
+root (live at https://grantdozier.github.io/memecoin-heartbeat/), optionally with a Cloudflare CNAME to `grantdozier.github.io`.
 Once the site has a domain, lock `ALLOWED_ORIGIN` in `wrangler.toml` to it.
 
 ## Behavior notes
