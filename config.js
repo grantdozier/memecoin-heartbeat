@@ -1,13 +1,15 @@
-// Site config. The only file the frontend needs edited for launch.
+// Site config. Everything public-facing that changes at launch lives here.
 window.HEARTBEAT_CONFIG = {
-  NAME: "Your Coin",          // placeholder; branding comes later
-  TICKER: "$TICKER",
-  LOGO: "",                   // e.g. "assets/logo.png" (square, < 4 MB). Empty = no logo.
-  API_URL: "",                // the Worker, e.g. "https://heartbeat-api.<you>.workers.dev". Empty = labeled demo mode.
+  NAME: "Dr. Check Your Bags",
+  TICKER: "$DRBAGS",
+  TAGLINE: "Ho ho hold. The doctor is making house calls this Christmas, and every trade is a heartbeat.",
+  LOGO: "assets/logo.svg",
+  MINT: "",                   // contract address, paste after launch. Empty = "announced at launch".
+  API_URL: "",                // heartbeat Worker URL. Empty = clearly-labeled pre-launch preview.
   POLL_MS: 3000,
   LINKS: {
-    pumpfun: "",
-    x: "",
+    pumpfun: "",              // https://pump.fun/coin/<MINT>
+    x: "",                    // https://x.com/<handle>
     telegram: "",
   },
 };
