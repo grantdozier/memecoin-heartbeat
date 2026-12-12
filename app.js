@@ -6,6 +6,10 @@
   $("name").textContent = cfg.NAME || "Heartbeat";
   $("ticker").textContent = cfg.TICKER || "";
   document.title = `${cfg.TICKER || ""} Heartbeat`.trim();
+  if (cfg.LOGO) {
+    Object.assign($("logo"), { src: cfg.LOGO, alt: cfg.NAME || "", hidden: false });
+    document.head.append(Object.assign(document.createElement("link"), { rel: "icon", href: cfg.LOGO }));
+  }
   const labels = { pumpfun: "pump.fun", x: "X", telegram: "Telegram" };
   for (const [k, href] of Object.entries(cfg.LINKS || {})) {
     if (!href) continue;
