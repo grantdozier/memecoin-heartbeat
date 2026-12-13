@@ -11,6 +11,9 @@ WATCH_ADDRESS = ""        # token mint address (set after launch)
 FLATLINE_SECONDS = "30"   # no trade for this long = flatline
 ALLOWED_ORIGIN = "*"      # lock to the site's origin once it has a domain
 CACHE_SECONDS = "2"
+COIN_NAME = "Dr. Check Your Bags"
+COIN_TICKER = "$DRBAGS"
+SITE_URL = "https://grantdozier.github.io/memecoin-heartbeat/"
 
 # Create with: npx wrangler kv namespace create STATE   (then paste the id below)
 [[kv_namespaces]]
@@ -20,3 +23,5 @@ id = "REPLACE_WITH_KV_NAMESPACE_ID"
 # Secrets (never in this file):
 #   npx wrangler secret put RPC_URL            # Helius/QuickNode/etc. URL incl. API key
 #   npx wrangler secret put ALERT_WEBHOOK_URL  # optional Discord/Slack webhook
+#   npx wrangler secret put ANTHROPIC_API_KEY  # enables AI drafts on the marketing floor
+#   npx wrangler secret put FLOOR_KEY          # any long random string; paste the same into the floor page

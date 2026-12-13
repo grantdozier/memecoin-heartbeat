@@ -6,5 +6,8 @@
     "dev": "npx wrangler dev --test-scheduled",
     "deploy": "npx wrangler deploy",
     "tail": "npx wrangler tail"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
   }
 }

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Marketing Floor · $DRBAGS HQ</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="floor.css" />
+</head>
+<body>
+  <header class="top">
+    <img src="assets/logo.svg" alt="" class="mini-logo" />
+    <div>
+      <h1 class="gold">Marketing Floor</h1>
+      <p class="muted"><span id="tk">$DRBAGS</span> HQ · your AI crew drafts, scouts and tracks. You approve and post.</p>
+    </div>
+    <div class="countdown"><b id="days">–</b><small>days to Xmas</small></div>
+  </header>
+
+  <!-- the floor -->
+  <section class="floor-wrap">
+    <div id="floor" class="floor" aria-label="Animated marketing floor">
+      <div class="desk" style="left:8%;top:14%"><span>Writing desk</span></div>
+      <div class="desk" style="left:72%;top:14%"><span>Scout post</span></div>
+      <div class="desk" style="left:8%;top:66%"><span>Chart room</span></div>
+      <div class="desk" style="left:72%;top:66%"><span>Xmas calendar</span></div>
+      <div class="table"><div class="holo"><b id="holo-tk">$DRBAGS</b><svg viewBox="0 0 120 30"><path d="M0 18h30l5-8 6 16 7-24 7 28 5-12h60" fill="none" stroke="#2bff88" stroke-width="2.5"/></svg></div><span>War table</span></div>
+      <div class="tree">🎄</div>
+    </div>
+  </section>
+
+  <!-- what the crew is doing, for real -->
+  <main class="grid">
+    <section class="panel span2" id="drafts-panel">
+      <div class="panel-head">
+        <h2>✍️ Quill's drafts desk</h2>
+        <div class="seg">
+          <button data-kind="post" class="on">Posts</button>
+          <button data-kind="reply">Replies</button>
+        </div>
+      </div>
+      <div class="row">
+        <input id="context" placeholder="Replying? Paste the post here. Posting? Give an angle (optional)" />
+        <button id="gen" class="btn">Draft 5</button>
+      </div>
+      <p id="draft-mode" class="muted small"></p>
+      <ol id="drafts" class="drafts"></ol>
+    </section>
+
+    <section class="panel">
+      <h2>🔭 Scout's targets</h2>
+      <p class="muted small">Live X searches, freshest first. Reply in the first minutes after someone posts.</p>
+      <div id="searches" class="chips"></div>
+      <div class="quota">
+        <div><b id="replies-n">0</b> / <span id="replies-goal">40</span> replies today</div>
+        <div class="bar"><i id="replies-bar"></i></div>
+        <div class="row"><button id="reply-plus" class="btn small">+1 reply sent</button><button id="reply-minus" class="btn ghost small">−1</button></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>📈 Ticker's chart room</h2>
+      <div id="analyst" class="analyst"></div>
+    </section>
+
+    <section class="panel span2">
+      <h2>🗓️ Elf's Xmas house-call calendar</h2>
+      <p class="muted small">One post a day until Christmas. Post it, then tick it off.</p>
+      <ol id="calendar" class="calendar"></ol>
+    </section>
+
+    <section class="panel">
+      <h2>✅ Today's checklist</h2>
+      <ul id="checklist" class="checklist"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>📜 Floor log</h2>
+      <ol id="log" class="log"></ol>
+    </section>
+
+    <section class="panel span2">
+      <details>
+        <summary>⚙️ Settings: AI writer</summary>
+        <p class="muted small">Without a key, Quill writes from the built-in joke book. With the Worker deployed and a floor key, Quill writes fresh drafts with Claude. The key stays in this browser only.</p>
+        <div class="row">
+          <input id="floor-key" type="password" placeholder="Floor key (same as the Worker's FLOOR_KEY)" />
+          <button id="save-key" class="btn small">Save</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="muted small">Drafts are suggestions. You review and post each one yourself. Don't post the same text twice, and keep it honest: no price promises, no fake partnerships.</footer>
+
+  <script src="config.js"></script>
+  <script src="floor.js"></script>
+</body>
+</html>

@@ -7,6 +7,8 @@ window.HEARTBEAT_CONFIG = {
   MINT: "",                   // contract address, paste after launch. Empty = "announced at launch".
   API_URL: "",                // heartbeat Worker URL. Empty = clearly-labeled pre-launch preview.
   POLL_MS: 3000,
+  SITE_URL: "https://grantdozier.github.io/memecoin-heartbeat/",
+  RPC_URL: "https://api.mainnet-beta.solana.com", // floor analyst falls back to this when API_URL is empty
   LINKS: {
     pumpfun: "",              // https://pump.fun/coin/<MINT>
     x: "",                    // https://x.com/<handle>
