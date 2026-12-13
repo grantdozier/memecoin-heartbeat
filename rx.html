@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Rx Desk</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="floor.css" />
+  <link rel="stylesheet" href="rx.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="rx-mark">℞</div>
+    <div>
+      <h1 class="gold">Rx Desk</h1>
+      <p class="muted">Write the call. Post it. Come back for the receipt.</p>
+    </div>
+    <a class="rx-link" href="floor.html">← Floor</a>
+  </header>
+
+  <main class="rx-grid">
+    <!-- ======= composer ======= -->
+    <section class="panel">
+      <h2>1 · The patient</h2>
+      <div class="field-row">
+        <label class="f grow">Contract address<input id="ca" placeholder="Paste CA — auto-fills from DexScreener" spellcheck="false" /></label>
+        <label class="f">Chain<input id="chain" list="chains" value="solana" spellcheck="false" /></label>
+        <button id="fetch" class="btn">Look up</button>
+      </div>
+      <datalist id="chains"><option>solana</option><option>base</option><option>ethereum</option><option>bsc</option><option>arbitrum</option><option>robinhood</option></datalist>
+      <p id="lookup" class="muted small"></p>
+
+      <div class="field-row">
+        <label class="f">Ticker<input id="ticker" placeholder="$TICKER" /></label>
+        <label class="f">Name (for clashing tickers)<input id="name" placeholder="optional" /></label>
+      </div>
+      <div class="field-row">
+        <label class="f">Called at (MC)<input id="mc" placeholder="2.9M" /></label>
+        <label class="f">Target<input id="target" placeholder="4M" /></label>
+        <label class="f">Out below<input id="stop" placeholder="2.2M" /></label>
+      </div>
+
+      <h2>2 · Diagnosis</h2>
+      <label class="f">The one-line thesis<input id="thesis" maxlength="120" placeholder="AI meme paired with tokenized ANT on RH Chain" /></label>
+      <label class="f">Second line (optional)<input id="thesis2" maxlength="90" placeholder="ZCAT team. Content is elite." /></label>
+
+      <div class="field-row">
+        <div class="f">Holding?
+          <div class="seg" id="holding"><button data-v="Y" class="on">Yes</button><button data-v="N">No</button></div>
+        </div>
+        <label class="f grow">Referral link for the CA reply (optional)<input id="ref" placeholder="https://… (marked “ref” automatically)" /></label>
+      </div>
+
+      <h2>3 · Style</h2>
+      <div class="styles" id="styles"></div>
+    </section>
+
+    <!-- ======= output ======= -->
+    <section class="panel sticky">
+      <h2>The post</h2>
+      <div class="xcard">
+        <div class="xhead"><img src="assets/logo.svg" alt="" /><div><b id="x-sign">Dr. Beats</b><span id="x-handle">@drbeatscrypto</span></div></div>
+        <pre id="post" class="xtext"></pre>
+        <canvas id="card" width="1600" height="900" class="xmedia"></canvas>
+      </div>
+      <div class="meter"><span id="count">0</span>/280<i id="count-bar"></i></div>
+      <div class="row">
+        <a id="post-x" class="btn" target="_blank" rel="noopener">Post on X</a>
+        <button id="copy-post" class="btn ghost">Copy text</button>
+        <button id="dl-card" class="btn ghost">Download image</button>
+      </div>
+      <div class="reply">
+        <div class="muted small">First reply (CA):</div>
+        <pre id="reply" class="xtext small-pre"></pre>
+        <button id="copy-reply" class="btn ghost small">Copy reply</button>
+      </div>
+      <button id="save" class="btn wide">Save call to ledger</button>
+      <p class="muted small">Order: download the image → Post on X → attach the image → post → reply with the CA → paste your post's link into the ledger.</p>
+    </section>
+
+    <!-- ======= ledger ======= -->
+    <section class="panel span-all">
+      <div class="panel-head">
+        <h2>Ledger</h2>
+        <span id="record" class="record"></span>
+        <button id="check-all" class="btn small" style="margin-left:auto">Check all</button>
+      </div>
+      <div id="ledger" class="ledger"></div>
+    </section>
+
+    <!-- ======= receipt ======= -->
+    <section class="panel span-all" id="receipt-panel" hidden>
+      <h2 id="receipt-title">Receipt</h2>
+      <div class="receipt-grid">
+        <div class="xcard">
+          <div class="xhead"><img src="assets/logo.svg" alt="" /><div><b class="sign2">Dr. Beats</b><span class="handle2">@drbeatscrypto</span></div></div>
+          <pre id="receipt" class="xtext"></pre>
+          <canvas id="rcard" width="1600" height="900" class="xmedia"></canvas>
+        </div>
+        <div>
+          <div class="meter"><span id="rcount">0</span>/280<i id="rcount-bar"></i></div>
+          <div class="row">
+            <a id="post-receipt" class="btn" target="_blank" rel="noopener">Quote-post on X</a>
+            <button id="copy-receipt" class="btn ghost">Copy text</button>
+            <button id="dl-rcard" class="btn ghost">Download image</button>
+          </div>
+          <p id="receipt-note" class="muted small"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel span-all">
+      <details>
+        <summary>⚙️ Card signature</summary>
+        <div class="field-row">
+          <label class="f">Signature<input id="sign" /></label>
+          <label class="f">Handle<input id="handle" /></label>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer class="muted small">Every call has an exit level and says whether you hold. Post the ❌ receipts too: that's what makes your ✅ posts believable.</footer>
+
+  <script src="config.js"></script>
+  <script src="rx.js"></script>
+</body>
+</html>

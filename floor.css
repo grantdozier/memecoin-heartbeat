@@ -12,6 +12,8 @@ body { margin:0; color:var(--fg); font:15px/1.55 Inter, system-ui, sans-serif; b
 .top h1 { font-size:clamp(30px,5vw,46px); }
 .mini-logo { width:64px; height:64px; animation:pulse 1s infinite; }
 @keyframes pulse { 0%,100%{transform:scale(1)} 15%{transform:scale(1.08)} 30%{transform:scale(.98)} }
+.rx-link { margin-left:auto; text-decoration:none; font-weight:800; color:#3a1d00; background:linear-gradient(180deg,#ffe58a,#f5c542 50%,#d39a1c); padding:10px 16px; border-radius:12px; white-space:nowrap; }
+.rx-link + .countdown { margin-left:0; }
 .countdown { margin-left:auto; text-align:center; background:var(--panel); border:1px solid rgba(245,197,66,.35); border-radius:14px; padding:8px 16px; }
 .countdown b { display:block; font:32px "Luckiest Guy", Impact, sans-serif; color:var(--gold); }
 .countdown small { color:var(--dim); }
@@ -102,3 +104,5 @@ input { flex:1; min-width:180px; background:#050a14; color:var(--fg); border:1px
 details summary { cursor:pointer; font-weight:800; }
 footer { max-width:1200px; margin:24px auto 40px; padding:0 18px; text-align:center; }
 @media (prefers-reduced-motion: reduce) { .agent, .agent svg, .holo, .mini-logo, .floor::before { animation:none !important; transition:none !important; } }
+a.btn { text-decoration:none; display:inline-block; }
+html, body { min-height:100%; } body { background-attachment:fixed; }
