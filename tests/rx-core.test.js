@@ -216,3 +216,79 @@ test("parseCall reads every Rx Desk style back, plus free-form wording", () => {
   assert.equal(R.parseCall(`$PEPE 3B → 6B\nCA: ${CA.pepe}`).ca, CA.pepe);
   assert.ok(Number.isNaN(R.parseCall("gm, called it on 12/12 at 9").mc), "dates/plain numbers are not prices");
 });
+
+// ---- section toggles ----------------------------------------------------------------------------
+test("any section can be switched off, and blank lines collapse cleanly", () => {
+  const link = R.fomoLink("robinhood", CA.clawde, "notoriousGIL");
+  for (const style of Object.keys(R.STYLES)) {
+    const s = { ...base, link };
+    const keys = R.postSections(style, s);
+    assert.ok(keys.includes("link") && keys.includes("exit") && keys.includes("numbers"), `${style}: ${keys}`);
+    for (const k of keys) {
+      const t = R.postText(style, { ...s, off: [k] });
+      assert.doesNotMatch(t, /\n\n\n/, `${style} without ${k}: triple newline`);
+      assert.equal(t, t.trim(), `${style} without ${k}: stray whitespace`);
+    }
+    const noExit = R.postText(style, { ...s, off: ["exit"] });
+    assert.doesNotMatch(noExit, /Out below|Stop \$/, `${style}: exit still there`);
+    assert.doesNotMatch(R.postText(style, { ...s, off: ["link"] }), /fomo\.family/, `${style}: link still there`);
+    assert.doesNotMatch(R.postText(style, { ...s, off: ["hold"] }), /NFA/, `${style}: NFA still there`);
+    const bare = R.postText(style, { ...s, off: keys });
+    assert.match(bare, /CLAWDE/, `${style}: the coin line always stays`);
+  }
+  assert.equal(R.postText("clean", { ...base, off: ["thesis", "thesis2", "exit", "hold"] }), "℞ $CLAWDE\n\n$2.89M → $4M");
+  assert.equal(R.postText("one", { ...base, off: ["numbers"] }), "🩺 $CLAWDE.\n\nAI meme paired w/ tokenized ANT on RH Chain.\nZCAT team. Content is elite.\nOut below $2.2M.\n\nNFA");
+});
+
+// ---- tech posts ----------------------------------------------------------------------------------
+test("tech posts: spotted and building styles, toggles, length", () => {
+  const t = { name: "Heartbeat", what: "Turns creator fees into a trade every second", why: "Volume that never sleeps", handle: "hrtbt", shipped: "Live on Solana", next: "Multi-coin hearts", link: "https://hrtbt.fun" };
+  for (const style of Object.keys(R.TECH_STYLES)) {
+    const text = R.techText(style, t);
+    assert.ok(R.xlen(text) <= 280, `${style}: ${R.xlen(text)}`);
+    assert.match(text, /Heartbeat/); assert.match(text, /hrtbt\.fun/);
+    assert.doesNotMatch(text, /undefined|null/);
+    for (const k of R.techSections(style, t)) assert.doesNotMatch(R.techText(style, { ...t, off: [k] }), /\n\n\n/);
+  }
+  assert.match(R.techText("spotted", t), /^🔬 Spotted: Heartbeat\n\nTurns creator fees/);
+  assert.match(R.techText("spotted", t), /Built by @hrtbt/);
+  assert.doesNotMatch(R.techText("spotted", { ...t, off: ["builder"] }), /Built by/);
+  assert.match(R.techText("lab", t), /✅ Live on Solana\n🔜 Multi-coin hearts/);
+  assert.equal(R.TECH_STYLES.lab.mode, "building"); assert.equal(R.TECH_STYLES.rx.mode, "spotted");
+  assert.match(R.techText("spotted", { name: "X" }), /What it is/, "placeholder when empty");
+});
+
+// ---- X handles, replies ---------------------------------------------------------------------------
+test("X handle from profile links, post links, @handles; junk rejected", () => {
+  assert.equal(R.xHandleFrom("https://x.com/clawdecat"), "clawdecat");
+  assert.equal(R.xHandleFrom("https://x.com/use_heartbeat/status/2131618583729902004"), "use_heartbeat");
+  assert.equal(R.xHandleFrom("https://twitter.com/Bonk_inu?lang=en"), "Bonk_inu");
+  assert.equal(R.xHandleFrom("@hrtbt"), "hrtbt");
+  assert.equal(R.xHandleFrom("x.com/degentokenbase"), "degentokenbase");
+  assert.equal(R.xHandleFrom("https://x.com/i/communities/123"), "");
+  assert.equal(R.xHandleFrom("https://x.com/search?q=x"), "");
+  assert.equal(R.xHandleFrom("https://t.me/somegroup"), "");
+  assert.equal(R.xHandleFrom("not a handle!"), "");
+});
+test("post ids and reply links", () => {
+  assert.equal(R.tweetId("https://x.com/clawdecat/status/1867000000000000001?s=20"), "1867000000000000001");
+  assert.equal(R.tweetId("https://twitter.com/a/status/123456789"), "123456789");
+  assert.equal(R.tweetId("https://x.com/i/web/status/99999999"), "99999999");
+  assert.equal(R.tweetId("https://x.com/clawdecat"), "");
+  assert.equal(R.replyIntent("hi there", "123"), "https://x.com/intent/tweet?in_reply_to=123&text=hi%20there");
+});
+test("the project tag is a toggleable section", () => {
+  const t = R.postText("clean", { ...base, xhandle: "clawdecat" });
+  assert.match(t, /cc @clawdecat\nHolding · NFA$/);
+  assert.doesNotMatch(R.postText("clean", { ...base, xhandle: "clawdecat", off: ["tag"] }), /@clawdecat/);
+  assert.doesNotMatch(R.postText("clean", base), /cc /, "no tag without a handle");
+  for (const st of Object.keys(R.STYLES)) assert.ok(R.postSections(st, { ...base, xhandle: "x" }).includes("tag"), st);
+});
+test("reply drafts use your thesis and numbers, never links, all fit", () => {
+  const d = R.replyDrafts({ ticker: "clawde", thesis: "AI meme paired w/ tokenized ANT on RH Chain.", mc: 2.89e6, target: 6e6 });
+  assert.ok(d.length >= 4);
+  assert.ok(d.some((x) => x.includes("$CLAWDE")));
+  assert.ok(d.some((x) => x.includes("$2.89M")));
+  for (const x of d) { assert.doesNotMatch(x, /https?:|undefined|NaN/); assert.ok(R.xlen(x) <= 280); }
+  assert.ok(R.replyDrafts({ what: "Fee-funded volume", why: "never sleeps" }).some((x) => x.startsWith("Fee-funded volume is exactly")));
+});

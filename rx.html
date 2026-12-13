@@ -9,11 +9,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="rx.css" />
+  <!-- ?v= changes every release so browsers never mix an old script with a new page -->
+  <link rel="stylesheet" href="rx.css?v=5" />
 </head>
 <body>
   <header class="top">
-    <div class="brand"><div class="mark">℞</div><div><h1>Rx Desk</h1><p>Write the call. Post it. Come back for the receipt.</p></div></div>
+    <div class="brand"><div class="mark">℞</div><div><h1>Rx Desk</h1><p>Write it. Post it. Come back for the receipt.</p></div></div>
+    <div class="tabs" id="tabs"><button data-tab="coin" type="button">Coin calls</button><button data-tab="tech" type="button">Tech</button><button data-tab="engage" type="button">Engage</button></div>
     <nav class="toplinks">
       <a id="link-x" target="_blank" rel="noopener">X profile</a>
       <a id="link-fomo" target="_blank" rel="noopener">FOMO</a>
@@ -22,8 +24,8 @@
   </header>
 
   <main class="grid">
-    <!-- ================= composer ================= -->
-    <section class="panel">
+    <!-- ================= COIN: composer ================= -->
+    <section class="panel" data-tab="coin">
       <div class="step"><span>1</span>Coin</div>
       <div class="row">
         <input id="coin" class="grow" placeholder="Paste a CA, or a FOMO / DexScreener / pump.fun link" spellcheck="false" autocomplete="off" />
@@ -36,6 +38,7 @@
       <div class="row">
         <label class="f">Ticker<input id="ticker" placeholder="$TICKER" autocomplete="off" /></label>
         <label class="f grow"><span>Name <em>· only if another coin shares the ticker</em></span><input id="name" placeholder="e.g. Heartbeat" autocomplete="off" /></label>
+        <label class="f"><span>Project's X <em>· auto from DexScreener</em></span><input id="xhandle" placeholder="@project" autocomplete="off" spellcheck="false" /></label>
       </div>
       <div class="row three">
         <label class="f">Called at (MC)<input id="mc" placeholder="2.9M" autocomplete="off" /></label>
@@ -50,20 +53,25 @@
 
       <div class="step"><span>3</span>Link in the post</div>
       <select id="linkmode" class="wide">
-        <option value="fomo">FOMO chart card, with your ref code</option>
-        <option value="dex">DexScreener chart card</option>
+        <option value="fomo">FOMO link, with your ref code</option>
+        <option value="dex">DexScreener link</option>
         <option value="custom">My own link</option>
-        <option value="none">No link: attach my Rx image instead</option>
+        <option value="none">No link</option>
       </select>
       <input id="custom" class="wide" placeholder="Paste the link (FOMO links get your ref code added)" spellcheck="false" hidden />
       <div id="linkline" class="linkline"></div>
 
       <div class="step"><span>4</span>Style</div>
       <div class="styles" id="styles"></div>
+      <div class="label toggles-label">Show in the post</div>
+      <div class="toggles" id="toggles"></div>
     </section>
 
-    <!-- ================= preview ================= -->
-    <section class="panel">
+    <!-- ================= COIN: preview ================= -->
+    <section class="panel" data-tab="coin">
+      <div class="f">Under the post
+        <div class="seg" id="media"><button data-v="card">Chart card from the link</button><button data-v="image">My neon Rx image</button></div>
+      </div>
       <div class="xcard">
         <div class="xhead"><div class="avatar">℞</div><div><b class="sign">Dr. Beats</b><span class="handle">@drbeatscrypto</span></div></div>
         <pre id="post" class="xtext"></pre>
@@ -75,25 +83,30 @@
         </div>
       </div>
       <div id="card-note" class="note"></div>
-      <div class="meter" id="meter"><span><b id="count">0</b>/280</span><i><s id="bar"></s></i></div>
+      <div class="meter"><span><b id="count">0</b>/280</span><i><s id="bar"></s></i></div>
       <div class="actions">
         <a id="post-x" class="btn primary" target="_blank" rel="noopener">Post on X</a>
-        <button id="copy-post" class="btn">Copy text</button>
-        <button id="dl-card" class="btn" hidden>Download image</button>
+        <button id="copy-post" class="btn" type="button">Copy text</button>
+        <button id="copy-card" class="btn" type="button" hidden>Copy image</button>
+        <button id="dl-card" class="btn" type="button" hidden>Download image</button>
       </div>
       <p id="post-note" class="note"></p>
       <div class="reply">
         <div class="label">First reply</div>
         <pre id="reply" class="mono"></pre>
-        <button id="copy-reply" class="btn small">Copy reply</button>
+        <button id="copy-reply" class="btn small" type="button">Copy reply</button>
       </div>
-      <button id="save" class="btn wide">Save to ledger without posting</button>
+      <button id="save" class="btn wide" type="button">Save to ledger without posting</button>
       <p id="steps" class="note"></p>
     </section>
 
-    <!-- ================= ledger ================= -->
-    <section class="panel span">
-      <div class="head"><h2>Ledger</h2><span id="record" class="record"></span><button id="add-past" class="btn small" type="button">+ Add a call you already posted</button><button id="check-all" class="btn small">Check all</button></div>
+    <!-- ================= COIN: ledger ================= -->
+    <section class="panel span" data-tab="coin">
+      <div class="head"><h2>Ledger</h2><span id="record" class="record"></span>
+        <span class="spacer"></span>
+        <button id="undo" class="btn small" type="button" disabled>↶ Undo</button>
+        <button id="add-past" class="btn small" type="button">+ Add a call you already posted</button>
+        <button id="check-all" class="btn small" type="button">Check all</button></div>
       <div id="past" class="past" hidden>
         <label class="f">Paste the post's text<textarea id="past-text" rows="6" placeholder="Copy the whole post from X and paste it here"></textarea></label>
         <div class="row">
@@ -104,7 +117,7 @@
           <label class="f">Posted on<input id="past-date" type="date" /></label>
         </div>
         <div class="row">
-          <label class="f grow">Contract address or coin link <em>· needed for Check</em><input id="past-ca" spellcheck="false" /></label>
+          <label class="f grow"><span>Contract address or coin link <em>· needed for Check</em></span><input id="past-ca" spellcheck="false" /></label>
           <label class="f grow">Link to your post on X<input id="past-url" placeholder="https://x.com/…/status/…" spellcheck="false" /></label>
         </div>
         <div class="actions"><button id="past-add" class="btn primary" type="button">Add to ledger</button><button id="past-cancel" class="btn" type="button">Cancel</button><span id="past-msg" class="note"></span></div>
@@ -112,8 +125,8 @@
       <div id="ledger" class="ledger"></div>
     </section>
 
-    <!-- ================= receipt ================= -->
-    <section class="panel span" id="receipt-panel" hidden>
+    <!-- ================= COIN: receipt ================= -->
+    <section class="panel span" id="receipt-panel" data-tab="coin" hidden>
       <div class="head"><h2 id="receipt-title">Receipt</h2></div>
       <div class="receipt">
         <div class="xcard">
@@ -125,12 +138,92 @@
           <div class="meter"><span><b id="rcount">0</b>/280</span><i><s id="rbar"></s></i></div>
           <div class="actions">
             <a id="post-receipt" class="btn primary" target="_blank" rel="noopener">Quote-post on X</a>
-            <button id="copy-receipt" class="btn">Copy text</button>
-            <button id="dl-rcard" class="btn">Download image</button>
+            <button id="copy-receipt" class="btn" type="button">Copy text</button>
+            <button id="copy-rcard" class="btn" type="button">Copy image</button>
+            <button id="dl-rcard" class="btn" type="button">Download image</button>
           </div>
           <p id="receipt-note" class="note"></p>
+          <p class="note">The stamped image goes in the post: <b>Quote-post on X</b> copies it for you, then press <b>Ctrl+V</b> (⌘V on Mac) in X's composer.</p>
         </div>
       </div>
+    </section>
+
+    <!-- ================= TECH: composer ================= -->
+    <section class="panel" data-tab="tech" hidden>
+      <div class="step"><span>1</span>What kind of post</div>
+      <div class="seg" id="t-mode"><button data-v="spotted">🔬 Tech I spotted</button><button data-v="building">🧪 What I'm building</button></div>
+
+      <div class="step"><span>2</span>The tech</div>
+      <div class="row">
+        <label class="f grow">Name<input id="t-name" placeholder="Project or product name" autocomplete="off" /></label>
+        <label class="f" id="t-handle-wrap"><span>Built by <em>· X handle</em></span><input id="t-handle" placeholder="@team" autocomplete="off" /></label>
+      </div>
+      <label class="f">What it is, one line<input id="t-what" maxlength="140" placeholder="Turns a coin's creator fees into a trade every second" /></label>
+      <label class="f"><span>Why it matters <em>· optional</em></span><input id="t-why" maxlength="120" placeholder="Volume that never sleeps" /></label>
+      <div id="t-building-fields">
+        <label class="f"><span>Shipped / progress <em>· optional</em></span><input id="t-shipped" maxlength="100" placeholder="Live on Solana" /></label>
+        <label class="f"><span>Next <em>· optional</em></span><input id="t-next" maxlength="100" placeholder="Multi-coin hearts" /></label>
+        <div class="f">Stage<div class="seg" id="t-stage"><button data-v="BUILDING">Building</button><button data-v="BETA">Beta</button><button data-v="SHIPPED">Shipped</button></div></div>
+      </div>
+      <label class="f"><span>Link <em>· site, repo, demo or X post</em></span><input id="t-link" placeholder="https://…" spellcheck="false" /></label>
+
+      <div class="step"><span>3</span>Style</div>
+      <div class="styles" id="t-styles"></div>
+      <div class="label toggles-label">Show in the post</div>
+      <div class="toggles" id="t-toggles"></div>
+    </section>
+
+    <!-- ================= TECH: preview ================= -->
+    <section class="panel" data-tab="tech" hidden>
+      <div class="f">Under the post
+        <div class="seg" id="t-media"><button data-v="card">The link's own preview</button><button data-v="image">My neon card</button></div>
+      </div>
+      <div class="xcard">
+        <div class="xhead"><div class="avatar">℞</div><div><b class="sign">Dr. Beats</b><span class="handle">@drbeatscrypto</span></div></div>
+        <pre id="t-post" class="xtext"></pre>
+        <div class="media">
+          <div id="t-linkcard" class="linkcard plain" hidden><span class="lc-domain" id="t-domain"></span><span>X shows this site's own link preview</span></div>
+          <canvas id="t-card" width="1600" height="900"></canvas>
+        </div>
+      </div>
+      <div class="meter"><span><b id="t-count">0</b>/280</span><i><s id="t-bar"></s></i></div>
+      <div class="actions">
+        <a id="t-post-x" class="btn primary" target="_blank" rel="noopener">Post on X</a>
+        <button id="t-copy" class="btn" type="button">Copy text</button>
+        <button id="t-copy-card" class="btn" type="button">Copy image</button>
+        <button id="t-dl-card" class="btn" type="button">Download image</button>
+      </div>
+      <p id="t-note" class="note"></p>
+    </section>
+
+    <!-- ================= TECH: log ================= -->
+    <section class="panel span" data-tab="tech" hidden>
+      <div class="head"><h2>Tech log</h2><span id="t-record" class="record"></span><span class="spacer"></span><button id="t-undo" class="btn small" type="button" disabled>↶ Undo</button></div>
+      <div id="t-log" class="ledger"></div>
+    </section>
+
+    <!-- ================= ENGAGE ================= -->
+    <section class="panel" data-tab="engage" hidden>
+      <div class="head"><h2>Projects you've called</h2><span id="e-today" class="record"></span></div>
+      <p class="note" style="margin-top:-6px">Open their feed, find a post worth answering, paste its link on the right.</p>
+      <div id="e-list" class="elist"></div>
+      <div class="row" style="margin-top:12px">
+        <input id="e-add" class="grow" placeholder="Add any account: @handle or x.com link" spellcheck="false" />
+        <button id="e-add-btn" class="btn" type="button">Add</button>
+      </div>
+    </section>
+    <section class="panel" data-tab="engage" hidden>
+      <div class="step"><span>1</span>Paste the post you're replying to</div>
+      <input id="e-url" class="wide" placeholder="https://x.com/project/status/…" spellcheck="false" />
+      <div id="e-embed" class="embed"></div>
+      <div class="step"><span>2</span>Your angle</div>
+      <select id="e-ctx" class="wide"></select>
+      <div id="e-drafts" class="drafts"></div>
+      <div class="step"><span>3</span>Your reply</div>
+      <textarea id="e-text" rows="4" class="wide" placeholder="Pick a draft above or write your own. Add something real: a take, a number, a question."></textarea>
+      <div class="meter"><span><b id="e-count">0</b>/280</span><i><s id="e-bar"></s></i></div>
+      <div class="actions"><a id="e-reply" class="btn primary" target="_blank" rel="noopener">Reply on X</a><button id="e-copy" class="btn" type="button">Copy</button></div>
+      <p id="e-note" class="note">Replies that add something get you seen. Skip links and tickers in other people's threads: they read as spam and X ranks them down.</p>
     </section>
 
     <!-- ================= settings ================= -->
@@ -145,10 +238,12 @@
     </section>
   </main>
 
+  <div id="toast" class="toast" hidden><span id="toast-msg"></span><button id="toast-undo" type="button">Undo</button></div>
+
   <footer>Every call gets a target, an exit, and says whether you hold. Post the ❌ receipts too: they're what makes the ✅ ones believable.</footer>
 
-  <script src="config.js"></script>
-  <script src="rx-core.js"></script>
-  <script src="rx.js"></script>
+  <script src="config.js?v=5"></script>
+  <script src="rx-core.js?v=5"></script>
+  <script src="rx.js?v=5"></script>
 </body>
 </html>

@@ -181,6 +181,89 @@ const COINS = [
     ok($("past").hidden, "form didn't close");
   });
 
+  await t("section toggles remove parts of the post and come back", async () => {
+    const chip = (k) => D.querySelector(`#toggles button[data-key="${k}"]`);
+    for (const k of ["exit", "hold", "link", "thesis", "numbers"]) ok(chip(k), `no toggle for ${k}`);
+    chip("exit").click(); await sleep(30);
+    ok(!/Out below/.test(postText()), "exit still in the post");
+    ok(chip("exit").classList.contains("off"), "chip doesn't show off");
+    chip("link").click(); await sleep(30);
+    ok(!/https?:/.test(postText()), "link still in the post");
+    ok(!/\n\n\n/.test(postText()), "left a gap");
+    chip("exit").click(); chip("link").click(); await sleep(30);
+    ok(/Out below/.test(postText()) && /fomo\.family/.test(postText()), "didn't come back");
+  });
+
+  await t("neon image under the post keeps the ref link in the text", async () => {
+    choose("linkmode", "fomo");
+    D.querySelector('#media button[data-v="image"]').click(); await sleep(400);
+    ok(!$("card").hidden && $("fomo-card").hidden, "image not shown instead of the card");
+    ok(postText().includes("r=notoriousGIL"), "ref link dropped");
+    ok(!$("copy-card").hidden && !$("dl-card").hidden, "copy/download image buttons hidden");
+    D.querySelector('#media button[data-v="card"]').click(); await sleep(50);
+    ok(!$("fomo-card").hidden && $("card").hidden, "chart card didn't come back");
+  });
+
+  await t("undo: Filled, Reopen and Delete can all be undone", async () => {
+    const rows = () => D.querySelectorAll(".lrow");
+    const status = () => rows()[0].querySelector(".status").textContent;
+    const btn = (label) => [...rows()[0].querySelectorAll("button")].find((b) => b.textContent.includes(label));
+    const before = rows().length;
+    ok(status() === "open", `starts ${status()}`);
+    btn("Filled").click(); await sleep(50);
+    ok(status() === "filled", "not filled");
+    ok(!$("toast").hidden && $("toast-msg").textContent.includes("filled"), "no undo toast");
+    $("toast-undo").click(); await sleep(50);
+    ok(status() === "open", `after undo: ${status()}`);
+    ok($("receipt-panel").hidden, "receipt still showing after undo");
+    btn("Expired").click(); await sleep(50);
+    btn("Reopen").click(); await sleep(50);
+    ok(status() === "open", "reopen failed");
+    btn("✕").click(); await sleep(50);
+    ok(rows().length === before - 1, "delete failed");
+    $("undo").click(); await sleep(50);
+    ok(rows().length === before, "undo delete failed");
+    ok(status() === "open", "undo restored the wrong state");
+  });
+
+  await t("Tech tab: spotted and building posts, neon card, log, undo", async () => {
+    D.querySelector('#tabs button[data-tab="tech"]').click(); await sleep(50);
+    ok(D.querySelector('main [data-tab="coin"]').hidden && !D.querySelector('main [data-tab="tech"]').hidden, "tab didn't switch");
+    D.querySelector('#t-mode button[data-v="spotted"]').click();
+    type("t-name", "Heartbeat"); type("t-handle", "hrtbt"); type("t-what", "Turns creator fees into a trade every second"); type("t-why", "Volume that never sleeps"); type("t-link", "https://hrtbt.fun");
+    await sleep(300);
+    const tt = () => decodeURIComponent($("t-post-x").href.split("text=")[1]);
+    ok(tt().startsWith("🔬 Spotted: Heartbeat"), tt());
+    ok(tt().includes("Built by @hrtbt") && tt().includes("https://hrtbt.fun"), tt());
+    ok(!$("t-card").hidden, "neon card hidden");
+    D.querySelector('#t-toggles button[data-key="builder"]').click(); await sleep(30);
+    ok(!tt().includes("Built by"), "builder toggle failed");
+    const a = $("t-post-x"); a.addEventListener("click", (e) => e.preventDefault());
+    a.click(); await sleep(50);
+    ok(D.querySelectorAll("#t-log .lrow").length === 1, "not logged");
+    a.click(); await sleep(50);
+    ok(D.querySelectorAll("#t-log .lrow").length === 1, "logged twice");
+    D.querySelector('#t-mode button[data-v="building"]').click(); await sleep(30);
+    type("t-shipped", "Live on Solana"); type("t-next", "Multi-coin hearts");
+    D.querySelector('#t-stage button[data-v="SHIPPED"]').click(); await sleep(300);
+    ok(tt().startsWith("🧪 Building: Heartbeat") && tt().includes("✅ Live on Solana"), tt());
+    ok(Number($("t-count").textContent) <= 280, "too long");
+    a.click(); await sleep(50);
+    ok(D.querySelectorAll("#t-log .lrow").length === 2, "building post not logged");
+    [...D.querySelector("#t-log .lrow").querySelectorAll("button")].find((b) => b.textContent === "✕").click(); await sleep(50);
+    ok(D.querySelectorAll("#t-log .lrow").length === 1, "tech delete failed");
+    $("t-undo").click(); await sleep(50);
+    ok(D.querySelectorAll("#t-log .lrow").length === 2, "tech undo failed");
+    D.querySelector('#tabs button[data-tab="coin"]').click(); await sleep(50);
+  });
+
+  await t("+ Add a call button opens the form", async () => {
+    if (!$("past").hidden) $("past-cancel").click();
+    $("add-past").click(); await sleep(50);
+    ok(!$("past").hidden, "form didn't open");
+    $("past-cancel").click();
+  });
+
   await t("no sticky panels (the scrolling fix)", async () => {
     ok(![...D.querySelectorAll(".panel")].some((p) => W.getComputedStyle(p).position === "sticky"), "a panel is sticky");
   });
@@ -189,7 +272,45 @@ const COINS = [
     await openPage();
     ok($("ticker").value === "$BEAT", `ticker after reload: ${$("ticker").value}`);
     ok($("chain").value === "solana", `chain after reload: ${$("chain").value}`);
-    ok(D.querySelectorAll(".lrow").length === 2, `ledger has ${D.querySelectorAll(".lrow").length} rows`);
+    ok(D.querySelectorAll("#ledger .lrow").length === 2, `ledger has ${D.querySelectorAll("#ledger .lrow").length} rows`);
+    ok(D.querySelectorAll("#t-log .lrow").length === 2, "tech log lost");
+  });
+
+  await t("project's X fills in from DexScreener and can be tagged", async () => {
+    await lookupCoin("0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18");
+    ok($("xhandle").value === "@clawdecat", "xhandle: " + $("xhandle").value);
+    ok(postText().includes("cc @clawdecat"), "tag not in post");
+    D.querySelector('#toggles button[data-key="tag"]').click(); await sleep(30);
+    ok(!postText().includes("@clawdecat"), "tag toggle failed");
+    D.querySelector('#toggles button[data-key="tag"]').click();
+  });
+
+  await t("Engage: projects list, add account, reply to a post", async () => {
+    const a = $("post-x"); a.addEventListener("click", (e) => e.preventDefault());
+    type("target", "9M"); a.click(); await sleep(100); // post the CLAWDE call (has @clawdecat)
+    D.querySelector('#tabs button[data-tab="engage"]').click(); await sleep(100);
+    const items = () => [...D.querySelectorAll("#e-list .eitem")];
+    const claw = items().find((i) => i.textContent.includes("@clawdecat"));
+    ok(claw, "CLAWDE not listed with its handle: " + items().map((i) => i.textContent).join(" | "));
+    ok(claw.querySelector('a[href="https://x.com/clawdecat"]'), "no latest-posts link");
+    ok([...claw.querySelectorAll("a")].some((x) => x.href.includes("q=%24CLAWDE")), "no $CLAWDE search");
+    type("e-add", "https://x.com/hrtbt"); $("e-add-btn").click(); await sleep(30);
+    ok(items().some((i) => i.textContent.includes("@hrtbt")), "added account missing");
+    type("e-url", "https://x.com/clawdecat/status/1867000000000000001?s=20"); await sleep(50);
+    ok($("e-ctx").value === "clawdecat", "angle didn't follow the post's author: " + $("e-ctx").value);
+    const drafts = [...D.querySelectorAll("#e-drafts button")];
+    ok(drafts.length >= 4 && drafts.some((b) => b.textContent.includes("$CLAWDE")), "drafts missing");
+    drafts[0].click(); await sleep(30);
+    ok($("e-text").value === drafts[0].textContent, "draft not loaded");
+    ok($("e-reply").href.includes("in_reply_to=1867000000000000001"), "reply link: " + $("e-reply").href);
+    ok(decodeURIComponent($("e-reply").href).includes(drafts[0].textContent), "reply text missing");
+    const before = $("e-today").textContent;
+    $("e-reply").addEventListener("click", (e) => e.preventDefault());
+    $("e-reply").click(); await sleep(30);
+    ok($("e-today").textContent !== before && $("e-today").textContent.startsWith("1 "), "reply count: " + $("e-today").textContent);
+    type("e-url", "https://x.com/clawdecat"); await sleep(30);
+    ok($("e-embed").textContent.includes("isn't a link to a post"), "bad link not flagged");
+    D.querySelector('#tabs button[data-tab="coin"]').click();
   });
 
   document.getElementById("out").textContent = JSON.stringify(results, null, 2);
