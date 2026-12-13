@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<!-- Browser test for rx.html: drives the real page in an iframe, like a person would. Run via tests/ui.test.js. -->
+<meta charset="utf-8" />
+<title>Rx Desk UI test</title>
+<iframe id="f" style="width:1300px;height:1800px;border:0"></iframe>
+<pre id="out"></pre>
+<script>
+const results = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let W, D;
+const $ = (id) => D.getElementById(id);
+async function waitFor(fn, ms = 25000, what = "condition") {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { try { const v = fn(); if (v) return v; } catch {} await sleep(100); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+function ok(cond, msg) { if (!cond) throw new Error(msg); }
+async function t(name, fn) {
+  try { await fn(); results.push({ name, pass: true }); }
+  catch (e) { results.push({ name, pass: false, error: e.message }); }
+}
+async function openPage(hash = "") {
+  const f = document.getElementById("f");
+  await new Promise((r) => { f.onload = r; f.src = `../rx.html?${Date.now()}${hash}`; });
+  W = f.contentWindow; D = f.contentDocument;
+  await sleep(150);
+}
+function type(id, value) { const el = $(id); el.value = value; el.dispatchEvent(new W.Event("input", { bubbles: true })); }
+function choose(id, value) { const el = $(id); el.value = value; el.dispatchEvent(new W.Event("change", { bubbles: true })); }
+const postText = () => decodeURIComponent($("post-x").href.split("text=")[1].split("&url=")[0]);
+const count = () => Number($("count").textContent);
+async function lookupCoin(input) {
+  type("coin", input);
+  await waitFor(() => ["ok", "error"].includes($("found").dataset.state) && $("found").dataset.state, 25000, "lookup");
+}
+
+const FOMO_CHAIN = { bsc: "bnb" };
+const COINS = [
+  { label: "Solana pump.fun CA", input: "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump", chain: "solana", tk: "$BEAT", ca: "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump" },
+  { label: "Solana CA (BONK)", input: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", chain: "solana", tk: "$BONK", ca: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" },
+  { label: "Robinhood Chain CA", input: "0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18", chain: "robinhood", tk: "$CLAWDE", ca: "0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18" },
+  { label: "Base CA", input: "0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed", chain: "base", tk: "$DEGEN", ca: "0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed" },
+  { label: "Ethereum CA", input: "0x6982508145454Ce325dDbE47a25d4ec3d2311933", chain: "ethereum", tk: "$PEPE", ca: "0x6982508145454Ce325dDbE47a25d4ec3d2311933" },
+  { label: "BNB Chain CA", input: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82", chain: "bsc", tk: "$CAKE", ca: "0x0E09FaBB73Bd3Ade0a17ECC321fD13a19e81cE82" },
+  { label: "FOMO link", input: "https://fomo.family/tokens/robinhood/0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18?r=notoriousGIL", chain: "robinhood", tk: "$CLAWDE", ca: "0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18" },
+  { label: "pump.fun link", input: "https://pump.fun/coin/3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump", chain: "solana", tk: "$BEAT", ca: "3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump" },
+  { label: "DexScreener pair link", input: "https://dexscreener.com/robinhood/0x2843b33f042108d22423760e183522b9832a06ac0ffa6a27e60626e4c00a4bc8", chain: "robinhood", tk: "$CLAWDE", ca: "0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18" },
+];
+
+(async () => {
+  localStorage.clear();
+  await openPage();
+
+  await t("chain dropdown is a real <select> and every option can be chosen", async () => {
+    const sel = $("chain");
+    ok(sel.tagName === "SELECT", `chain is a <${sel.tagName.toLowerCase()}>`);
+    const vals = [...sel.options].map((o) => o.value);
+    ok(vals.length >= 10, `only ${vals.length} options`);
+    for (const need of ["auto", "solana", "robinhood", "base", "ethereum", "bsc"]) ok(vals.includes(need), `missing ${need}`);
+    for (const v of vals) { sel.value = v; ok(sel.value === v, `could not pick ${v}`); }
+    ok(sel.style.display !== "none" && sel.offsetWidth > 100, "dropdown is visible");
+    choose("chain", "auto");
+  });
+
+  await t("your links are wired: X profile, FOMO ref, signature", async () => {
+    ok($("link-x").href === "https://x.com/drbeatscrypto", `X link is ${$("link-x").href}`);
+    ok($("link-fomo").href.includes("r=notoriousGIL"), "FOMO link has no ref code");
+    ok($("set-ref").value === "notoriousGIL", "ref code not loaded from config");
+    ok(D.querySelector(".handle").textContent === "@drbeatscrypto", "handle not on preview");
+  });
+
+  for (const c of COINS) {
+    await t(`${c.label}: looks up, fills the call, builds the FOMO post`, async () => {
+      choose("chain", "auto"); await sleep(50);
+      await lookupCoin(c.input);
+      ok($("found").dataset.state === "ok", `lookup said: ${$("found").textContent.trim()}`);
+      ok($("chain").value === c.chain, `chain dropdown shows ${$("chain").value}, expected ${c.chain}`);
+      ok($("ticker").value.toUpperCase() === c.tk.toUpperCase(), `ticker ${$("ticker").value}`);
+      ok(/^\d/.test($("mc").value), `market cap "${$("mc").value}"`);
+      D.querySelector('.chips[data-for="target"] button[data-x="2"]').click();
+      D.querySelector('.chips[data-for="stop"] button[data-x="0.7"]').click();
+      type("thesis", "Test thesis for this coin");
+      choose("linkmode", "fomo"); await sleep(50);
+      const want = `https://fomo.family/tokens/${FOMO_CHAIN[c.chain] || c.chain}/${c.ca}?r=notoriousGIL`;
+      const text = postText();
+      ok(text.toLowerCase().includes(want.toLowerCase()), `post link missing. Post:\n${text}`);
+      ok(text.includes("(ref)"), "ref not labeled");
+      ok(!/—|undefined|NaN/.test(text), `post has a blank number:\n${text}`);
+      ok(count() <= 280 && count() > 50, `count ${count()}`);
+      ok($("reply").textContent.toLowerCase().includes(c.ca.toLowerCase()), "CA not in the reply");
+      const st = await waitFor(() => ["ok", "generic", "error"].includes($("fomo-card").dataset.state) && $("fomo-card").dataset.state, 30000, "FOMO card");
+      ok(st === "ok", `FOMO card state: ${st}`);
+      ok(!$("fomo-card").hidden, "card hidden");
+    });
+  }
+
+  await t("wrong chain in the dropdown gets corrected", async () => {
+    type("coin", ""); await sleep(400);
+    choose("chain", "base"); await sleep(50);
+    await lookupCoin("0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18");
+    ok($("found").dataset.state === "ok", $("found").textContent);
+    ok($("chain").value === "robinhood", `still on ${$("chain").value}`);
+    ok($("found").textContent.includes("Switched"), "no notice about the switch");
+  });
+
+  await t("garbage input shows an error, not a fake result", async () => {
+    await lookupCoin("hello this is not a coin");
+    ok($("found").dataset.state === "error", $("found").dataset.state);
+  });
+
+  await t("every link mode works", async () => {
+    await lookupCoin("3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump");
+    choose("linkmode", "dex"); await sleep(50);
+    ok(postText().includes("https://dexscreener.com/solana/3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump"), "dex link");
+    ok(!$("dex-card").hidden && $("fomo-card").hidden, "dex card shown");
+    choose("linkmode", "custom"); await sleep(50);
+    ok(!$("custom").hidden, "custom input hidden");
+    type("custom", "https://fomo.family/coin?address=3yEaiiDXzAsvSkEpoksMH6UPMhoMym1bwDTfqyd4pump");
+    ok(postText().includes("r=notoriousGIL"), "ref not added to custom FOMO link");
+    choose("linkmode", "none"); await sleep(300);
+    ok(!/https?:\/\//.test(postText()), "link still in post");
+    ok(!$("card").hidden && !$("dl-card").hidden, "Rx image / download hidden");
+    choose("linkmode", "fomo");
+  });
+
+  await t("every style fits in 280 with the link", async () => {
+    for (const b of D.querySelectorAll("#styles button")) {
+      b.click(); await sleep(30);
+      ok(b.classList.contains("on"), `${b.dataset.style} not selected`);
+      ok(count() <= 280, `${b.dataset.style}: ${count()}`);
+    }
+    D.querySelector('#styles button[data-style="clean"]').click();
+  });
+
+  await t("changing the ref code updates the post link", async () => {
+    type("set-ref", "TESTCODE"); await sleep(30);
+    ok(postText().includes("r=TESTCODE"), "ref code not applied");
+    type("set-ref", "notoriousGIL");
+  });
+
+  await t("save, check, then write the filled receipt", async () => {
+    $("save").click(); await sleep(100);
+    const row = await waitFor(() => D.querySelector(".lrow"), 3000, "ledger row");
+    row.querySelector("input").value = "https://x.com/drbeatscrypto/status/123";
+    row.querySelector("input").dispatchEvent(new W.Event("change"));
+    [...row.querySelectorAll("button")].find((b) => b.textContent === "Check").click();
+    await waitFor(() => /\$\d/.test(D.querySelector(".lrow").children[4].textContent), 25000, "checked MC");
+    [...D.querySelector(".lrow").querySelectorAll("button")].find((b) => b.textContent.includes("Filled")).click();
+    ok(!$("receipt-panel").hidden, "receipt hidden");
+    ok($("receipt").textContent.startsWith("Prescription filled ✅"), $("receipt").textContent);
+    ok($("post-receipt").href.includes("&url=https%3A%2F%2Fx.com%2Fdrbeatscrypto%2Fstatus%2F123"), "receipt doesn't quote the post");
+    ok(Number($("rcount").textContent) <= 280, "receipt too long");
+  });
+
+  await t("draft survives a reload", async () => {
+    await openPage();
+    ok($("ticker").value === "$BEAT", `ticker after reload: ${$("ticker").value}`);
+    ok($("chain").value === "solana", `chain after reload: ${$("chain").value}`);
+    ok(D.querySelectorAll(".lrow").length === 1, "ledger lost");
+  });
+
+  document.getElementById("out").textContent = JSON.stringify(results, null, 2);
+  try { await fetch("/__results", { method: "POST", body: JSON.stringify(results) }); } catch {}
+})();
+</script>

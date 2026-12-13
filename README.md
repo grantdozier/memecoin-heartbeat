@@ -15,6 +15,8 @@ activity and shows it. It never holds keys, signs, or trades.
 | `index.html`, `style.css`, `app.js`, `config.js` | Static site (GitHub Pages, served from the repo root). A live EKG with one spike per on-chain trade. Zero dependencies. |
 | `worker/` | Cloudflare Worker `heartbeat-api`: `GET /api/pulse`, `GET /health`, and a 1-minute cron job for flatline, recovery, and RPC-error alerts. |
 | `floor.html`, `floor.css`, `floor.js` | Private-ish **Marketing Floor** (noindex, not linked): animated AI crew + real tools — post/reply drafts (joke book, or Claude via `POST /api/draft`), live X search targets, reply quota, chart room, Xmas house-call calendar, daily checklist, log. Drafts are posted by a human via X's compose intent; nothing auto-posts. |
+| `rx.html`, `rx.css`, `rx.js`, `rx-core.js` | **Rx Desk**: paste a CA or a FOMO / DexScreener / pump.fun link, chain is auto-detected (DexScreener), writes a compact call post with your FOMO ref link (X shows FOMO's live chart card), CA reply, ledger with live MC checks, and ✅/❌ quote-post receipts. Logic is in `rx-core.js`. |
+| `tests/` | `npm test`: offline unit tests for `rx-core.js`, live lookups + FOMO card checks on Solana / Robinhood / Base / Ethereum / BNB, and a headless-browser run of the real `rx.html`. `RX_OFFLINE=1` skips the network ones. Runs in GitHub Actions on every push. |
 | `docs/LAUNCH.md` | Launch steps (Heartbeat form or self-launch + fee-split lock). |
 
 Branding is placeholder for now (`config.js` → `NAME`, `TICKER`).

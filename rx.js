@@ -1,229 +1,267 @@
+// Rx Desk UI. All parsing, lookup and text logic lives in rx-core.js (unit-tested in tests/).
 (() => {
+  const R = window.RxCore;
   const cfg = window.HEARTBEAT_CONFIG || {};
   const $ = (id) => document.getElementById(id);
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const save = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-
-  // ---- helpers ------------------------------------------------------------------
-  // X's weighted length: most Latin text counts 1, emoji/other scripts count 2, URLs count 23.
-  const LIGHT = [[0, 4351], [8192, 8205], [8208, 8223], [8242, 8247]];
-  function xlen(s) {
-    s = s.replace(/https?:\/\/\S+/g, "x".repeat(23));
-    let n = 0;
-    for (const ch of s.replace(/️/g, "")) { const c = ch.codePointAt(0); n += LIGHT.some(([a, b]) => c >= a && c <= b) ? 1 : 2; }
-    return n;
-  }
-  function parseMoney(v) {
-    if (v == null) return NaN;
-    const s = String(v).trim().toLowerCase().replace(/[$,\s]/g, "");
-    const m = s.match(/^([\d.]+)([kmb]?)$/);
-    if (!m) return NaN;
-    return parseFloat(m[1]) * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1);
-  }
-  function fmt(n) {
-    if (!isFinite(n)) return "—";
-    const f = (x, u) => `$${(+x.toFixed(x < 10 ? 2 : 1)).toString()}${u}`;
-    if (n >= 1e9) return f(n / 1e9, "B");
-    if (n >= 1e6) return f(n / 1e6, "M");
-    if (n >= 1e3) return f(n / 1e3, "K");
-    return `$${Math.round(n)}`;
-  }
-  const mult = (a, b) => (isFinite(a) && isFinite(b) && a > 0 ? `${(b / a).toFixed(b / a < 10 ? 1 : 0)}x` : "");
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const today = () => new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const chainName = (id) => (R.CHAINS.find(([k]) => k === id) || [id, id])[1];
 
-  // ---- signature --------------------------------------------------------------------
-  let sign = localStorage.getItem("rx:sign") || cfg.RX_SIGN || "The Doc";
-  let handle = localStorage.getItem("rx:handle") || cfg.X_HANDLE || "";
-  function applySign() {
-    $("x-sign").textContent = sign; $("x-handle").textContent = handle;
-    document.querySelectorAll(".sign2").forEach((e) => (e.textContent = sign));
-    document.querySelectorAll(".handle2").forEach((e) => (e.textContent = handle));
+  // ---- your links (settings) ---------------------------------------------------------------
+  const me = load("rx:me", {});
+  const set = {
+    sign: me.sign ?? cfg.RX_SIGN ?? "The Doc",
+    handle: me.handle ?? cfg.X_HANDLE ?? "",
+    ref: me.ref ?? cfg.FOMO_REF ?? "",
+    replylink: me.replylink ?? "",
+  };
+  // migrate the old separate keys
+  if (localStorage.getItem("rx:sign")) set.sign = localStorage.getItem("rx:sign");
+  if (localStorage.getItem("rx:handle")) set.handle = localStorage.getItem("rx:handle");
+  function applyLinks() {
+    document.querySelectorAll(".sign").forEach((e) => (e.textContent = set.sign));
+    document.querySelectorAll(".handle").forEach((e) => (e.textContent = set.handle));
+    const h = set.handle.replace(/^@/, "").trim();
+    if (h) $("link-x").href = `https://x.com/${h}`; else $("link-x").removeAttribute("href");
+    $("link-fomo").href = set.ref ? `https://fomo.family/?r=${encodeURIComponent(set.ref)}` : "https://fomo.family/";
   }
-  $("sign").value = sign; $("handle").value = handle;
-  $("sign").addEventListener("input", (e) => { sign = e.target.value; localStorage.setItem("rx:sign", sign); applySign(); render(); });
-  $("handle").addEventListener("input", (e) => { handle = e.target.value; localStorage.setItem("rx:handle", handle); applySign(); render(); });
-  applySign();
+  for (const k of Object.keys(set)) {
+    const el = $(`set-${k}`);
+    el.value = set[k];
+    el.addEventListener("input", () => { set[k] = el.value.trim(); save("rx:me", set); localStorage.removeItem("rx:sign"); localStorage.removeItem("rx:handle"); applyLinks(); render(); });
+  }
 
-  // ---- form state ----------------------------------------------------------------------
-  const F = ["ca", "chain", "ticker", "name", "mc", "target", "stop", "thesis", "thesis2", "ref", "share"];
+  // ---- chain dropdown ----------------------------------------------------------------------
+  for (const [id, label] of R.CHAINS) $("chain").append(new Option(label, id));
+
+  // ---- form state -----------------------------------------------------------------------------
+  const F = ["coin", "chain", "ticker", "name", "mc", "target", "stop", "thesis", "thesis2", "linkmode", "custom"];
   const draft = load("rx:draft", {});
-  F.forEach((id) => { if (draft[id] != null) $(id).value = draft[id]; $(id).addEventListener("input", () => { persist(); render(); }); });
   let holding = draft.holding || "Y";
-  document.querySelectorAll("#holding button").forEach((b) => {
-    b.classList.toggle("on", b.dataset.v === holding);
-    b.addEventListener("click", () => {
-      holding = b.dataset.v;
-      document.querySelectorAll("#holding button").forEach((x) => x.classList.toggle("on", x === b));
-      persist(); render();
-    });
-  });
-  let media = draft.media || "link";
-  document.querySelectorAll("#media button").forEach((b) => {
-    b.classList.toggle("on", b.dataset.v === media);
-    b.addEventListener("click", () => {
-      media = b.dataset.v;
-      document.querySelectorAll("#media button").forEach((x) => x.classList.toggle("on", x === b));
-      persist(); render();
-    });
-  });
-  // A share link with a referral code gets labeled, so followers know.
-  const isRef = (u) => { try { const p = new URL(u).searchParams; return ["r", "ref", "referral", "invite"].some((k) => p.get(k)); } catch { return false; } };
-  const shareLine = (s) => (s.share ? `\n\n${s.share}${isRef(s.share) ? " (ref)" : ""}` : "");
-  function persist() { const d = { holding, style, media }; F.forEach((id) => (d[id] = $(id).value)); save("rx:draft", d); }
+  let style = R.STYLES[draft.style] ? draft.style : "clean";
+  let chainManual = Boolean(draft.chainManual); // a chain you picked yourself sticks; one the lookup picked doesn't
+  let found = draft.found || null; // last successful lookup: { ca, chain, symbol, mc, og, ... }
+  F.forEach((id) => { if (draft[id] != null && draft[id] !== "") $(id).value = draft[id]; });
+  if (!$("chain").value) $("chain").value = "auto";
+  if (!$("linkmode").value) $("linkmode").value = "fomo";
+
+  function persist() { const d = { holding, style, found, chainManual }; F.forEach((id) => (d[id] = $(id).value)); save("rx:draft", d); }
   function state() {
     const v = Object.fromEntries(F.map((id) => [id, $(id).value.trim()]));
-    let tk = v.ticker ? (v.ticker.startsWith("$") ? v.ticker : `$${v.ticker}`).toUpperCase() : "$TICKER";
-    const display = v.name ? `${v.name} (${tk.slice(1)})` : tk;
-    return { ...v, tk, display, mcN: parseMoney(v.mc), tgN: parseMoney(v.target), stN: parseMoney(v.stop), holding };
+    const parsed = R.parseInput(v.coin);
+    const ca = found?.ca || parsed.ca || "";
+    const chain = v.chain !== "auto" ? v.chain : found?.chain || (parsed.chain !== "auto" ? parsed.chain : "") || "";
+    const s = { ...v, ca, chain, holding, ref: set.replylink };
+    s.link = R.postLink(v.linkmode, s, set.ref);
+    return s;
   }
 
-  // ---- styles ------------------------------------------------------------------------------
-  const HOLD = (s) => (s.holding === "Y" ? "Holding" : "Not holding");
-  const L2 = (s) => (s.thesis2 ? `\n${s.thesis2}` : "");
-  const STYLES = {
-    clean: { name: "Clean", hint: "℞ + arrow, airy",
-      text: (s) => `℞ ${s.display}\n\n${s.thesis || "Your one-line thesis"}${L2(s)}\n\n${fmt(s.mcN)} → ${fmt(s.tgN)}\nOut below ${fmt(s.stN)}\n\n${HOLD(s)} · NFA` },
-    beat: { name: "The beat", hint: "doctor hook + multiple",
-      text: (s) => `The doc found a beat 🫀\n\n${s.display} · ${fmt(s.mcN)}\n${s.thesis || "Your one-line thesis"}\n\nTarget ${fmt(s.tgN)}${mult(s.mcN, s.tgN) ? ` (${mult(s.mcN, s.tgN)})` : ""}\nStop ${fmt(s.stN)}\n\n${HOLD(s)} · NFA` },
-    note: { name: "Doctor's note", hint: "patient / diagnosis / rx",
-      text: (s) => `Doctor's note 🩺\n\nPatient: ${s.display}\nDiagnosis: ${s.thesis || "your thesis"}\nRx: ${fmt(s.mcN)} → ${fmt(s.tgN)}\nOut below ${fmt(s.stN)}\n\n${HOLD(s)} · NFA` },
-    one: { name: "One-liner", hint: "shortest, conversational",
-      text: (s) => `🩺 ${s.display} at ${fmt(s.mcN)}.\n\n${s.thesis || "Your thesis"}. ${s.holding === "Y" ? "Holding" : "Watching"} for ${fmt(s.tgN)}, out below ${fmt(s.stN)}.\n\nNFA` },
-  };
-  let style = draft.style && STYLES[draft.style] ? draft.style : "clean";
-  for (const [k, st] of Object.entries(STYLES)) {
+  // segmented + styles
+  document.querySelectorAll("#holding button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.v === holding);
+    b.addEventListener("click", () => { holding = b.dataset.v; document.querySelectorAll("#holding button").forEach((x) => x.classList.toggle("on", x === b)); persist(); render(); });
+  });
+  for (const [k, st] of Object.entries(R.STYLES)) {
     const b = document.createElement("button");
+    b.type = "button"; b.dataset.style = k;
     b.innerHTML = `<b>${st.name}</b><span>${st.hint}</span>`;
     b.classList.toggle("on", k === style);
-    b.addEventListener("click", () => {
-      style = k;
-      document.querySelectorAll("#styles button").forEach((x) => x.classList.toggle("on", x === b));
-      persist(); render();
-    });
+    b.addEventListener("click", () => { style = k; document.querySelectorAll("#styles button").forEach((x) => x.classList.toggle("on", x === b)); persist(); render(); });
     $("styles").append(b);
   }
-  const replyText = (s) => [s.ca ? `CA: ${s.ca}` : "", s.ref ? `${s.ref} (ref)` : ""].filter(Boolean).join("\n\n") || "Add the contract address above.";
+  // 2x/3x target and -20%/-30% stop shortcuts, based on "Called at"
+  document.querySelectorAll(".chips button").forEach((b) => b.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    const mc = R.parseMoney($("mc").value);
+    if (!isFinite(mc)) { $("mc").focus(); return; }
+    $(b.parentElement.dataset.for).value = R.fmt(mc * Number(b.dataset.x)).slice(1);
+    persist(); render();
+  }));
 
-  // ---- canvas cards ---------------------------------------------------------------------------
-  const fontsReady = Promise.all([
-    document.fonts.load("900 80px Inter"), document.fonts.load("600 40px Inter"),
-    document.fonts.load("700 50px 'JetBrains Mono'"), document.fonts.load("900 120px Inter"),
-  ]).catch(() => {});
+  ["ticker", "name", "mc", "target", "stop", "thesis", "thesis2", "custom"].forEach((id) => $(id).addEventListener("input", () => { persist(); render(); }));
+  $("linkmode").addEventListener("change", () => { persist(); render(); });
 
+  // ---- lookup ------------------------------------------------------------------------------------
+  let seq = 0;
+  function setFound(state, html) { $("found").dataset.state = state; $("found").innerHTML = html; }
+  async function lookup() {
+    const raw = $("coin").value.trim();
+    const parsed = R.parseInput(raw);
+    if (!parsed.ca && !parsed.pair) {
+      found = null; persist(); render();
+      setFound(raw ? "error" : "idle", raw ? "That isn't a contract address or a coin link I can read." : "Paste anything: the chain is detected automatically.");
+      return;
+    }
+    // A link or a Solana address tells us the chain: move the dropdown to match.
+    const picked = $("chain").value;
+    if (parsed.chain && parsed.chain !== "auto" && R.CHAINS.some(([k]) => k === parsed.chain)) $("chain").value = parsed.chain;
+    const asked = $("chain").value;
+    const my = ++seq;
+    setFound("busy", "Looking up on DexScreener…");
+    try {
+      const r = await R.lookup(fetch, { ...parsed, chain: asked });
+      if (my !== seq) return;
+      found = r;
+      chainManual = false;
+      if (R.CHAINS.some(([k]) => k === r.chain)) $("chain").value = r.chain;
+      else { $("chain").append(new Option(r.chain, r.chain)); $("chain").value = r.chain; }
+      $("ticker").value = `$${r.symbol}`;
+      $("mc").value = R.fmt(r.mc).slice(1);
+      const moved = asked !== "auto" && asked !== r.chain ? `<span class="warn">Found on ${esc(chainName(r.chain))}, not ${esc(chainName(asked))}. Switched the chain for you.</span>` : "";
+      const moved2 = picked !== "auto" && picked !== asked && !moved ? `<span class="warn">Chain set from your link: ${esc(chainName(asked))}.</span>` : "";
+      setFound("ok", `✓ <b>$${esc(r.symbol)}</b> ${esc(r.name !== r.symbol ? r.name : "")}<span class="tag">${esc(chainName(r.chain))}</span>
+        <br>MC <b>${R.fmt(r.mc)}</b> · liquidity ${R.fmt(r.liq)} · 24h vol ${R.fmt(r.vol24)} · paired with ${esc(r.quote.symbol || "?")}${r.pairCount > 1 ? ` (${r.pairCount} pools)` : ""}${moved}${moved2}`);
+    } catch (err) {
+      if (my !== seq) return;
+      found = null;
+      setFound("error", `${esc(err.message)}. You can still type the details in by hand.`);
+    }
+    persist(); render();
+  }
+  // A chain the lookup picked is only kept for that coin. A chain you pick yourself sticks.
+  let t;
+  $("coin").addEventListener("input", () => {
+    found = null; seq++;
+    if (!chainManual) $("chain").value = "auto";
+    const has = $("coin").value.trim();
+    setFound(has ? "busy" : "idle", has ? "Reading…" : "Paste anything: the chain is detected automatically.");
+    clearTimeout(t); t = setTimeout(lookup, 350);
+  });
+  $("chain").addEventListener("change", () => {
+    chainManual = $("chain").value !== "auto"; found = null; persist();
+    if ($("coin").value.trim()) lookup(); else render();
+  });
+  $("lookup").addEventListener("click", lookup);
+
+  // ---- canvas card (used when there's no link card) -------------------------------------------------
+  const fontsReady = Promise.all(["800 80px Inter", "600 40px Inter", "700 50px 'JetBrains Mono'", "900 120px Inter"].map((f) => document.fonts.load(f))).catch(() => {});
+  const MINT = "#3ee6a8", RED = "#ff5d6c", INK = "#f1f2f4", MUTED = "#8b8e98";
+  function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function base(ctx, W, H) {
-    const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, "#070d1c"); g.addColorStop(1, "#111c3a");
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(255,255,255,.04)"; ctx.lineWidth = 2;
-    for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = 0; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    // faint EKG across the card
-    ctx.save(); ctx.strokeStyle = "rgba(43,255,136,.16)"; ctx.lineWidth = 6; ctx.shadowColor = "#2bff88"; ctx.shadowBlur = 20;
-    ctx.beginPath(); const y0 = H * 0.5;
-    ctx.moveTo(0, y0); ctx.lineTo(W * .52, y0); ctx.lineTo(W * .55, y0 - 40); ctx.lineTo(W * .58, y0 + 60); ctx.lineTo(W * .62, y0 - 220);
-    ctx.lineTo(W * .66, y0 + 160); ctx.lineTo(W * .69, y0 - 30); ctx.lineTo(W * .72, y0); ctx.lineTo(W, y0); ctx.stroke(); ctx.restore();
-    // header
-    const gold = ctx.createLinearGradient(0, 60, 0, 150);
-    gold.addColorStop(0, "#ffe58a"); gold.addColorStop(1, "#d39a1c");
-    ctx.fillStyle = gold; roundRect(ctx, 80, 64, 92, 92, 22); ctx.fill();
-    ctx.fillStyle = "#3a1d00"; ctx.font = "900 64px Inter"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("℞", 126, 112);
+    ctx.fillStyle = "#08090b"; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, W * 0.7);
+    glow.addColorStop(0, "rgba(62,230,168,.14)"); glow.addColorStop(1, "rgba(62,230,168,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.strokeStyle = "rgba(62,230,168,.22)"; ctx.lineWidth = 5; ctx.beginPath(); const y0 = H * 0.5;
+    ctx.moveTo(0, y0); ctx.lineTo(W * .55, y0); ctx.lineTo(W * .58, y0 - 40); ctx.lineTo(W * .61, y0 + 50); ctx.lineTo(W * .645, y0 - 200);
+    ctx.lineTo(W * .68, y0 + 140); ctx.lineTo(W * .71, y0 - 20); ctx.lineTo(W * .73, y0); ctx.lineTo(W, y0); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = MINT; rr(ctx, 80, 70, 84, 84, 22); ctx.fill();
+    ctx.fillStyle = "#03140d"; ctx.font = "900 56px Inter"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("℞", 122, 114);
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#f4f1e6"; ctx.font = "900 40px Inter"; ctx.fillText(sign.toUpperCase(), 196, 104);
-    ctx.fillStyle = "#9aa6bf"; ctx.font = "600 26px Inter"; ctx.fillText("PRESCRIPTION", 196, 142);
+    ctx.fillStyle = INK; ctx.font = "800 38px Inter"; ctx.fillText(set.sign, 188, 106);
+    ctx.fillStyle = MUTED; ctx.font = "600 26px Inter"; ctx.fillText(set.handle || "Prescription", 188, 144);
   }
-  function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-  function goldText(ctx, text, x, y, size) {
-    ctx.font = `900 ${size}px Inter`;
-    const g = ctx.createLinearGradient(0, y - size, 0, y);
-    g.addColorStop(0, "#fff6c2"); g.addColorStop(.5, "#f5c542"); g.addColorStop(1, "#c98d14");
-    ctx.fillStyle = g; ctx.fillText(text, x, y);
-  }
-  function fit(ctx, text, max, size, weight = 900) { let s = size; do { ctx.font = `${weight} ${s}px Inter`; s -= 4; } while (ctx.measureText(text).width > max && s > 30); return s + 4; }
+  function fit(ctx, text, max, size, weight = 800) { let s = size; do { ctx.font = `${weight} ${s}px Inter`; s -= 4; } while (ctx.measureText(text).width > max && s > 30); return s + 4; }
   function wrap(ctx, text, max) {
-    const words = text.split(/\s+/); const lines = []; let cur = "";
-    for (const w of words) { const t = cur ? `${cur} ${w}` : w; if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }
-    if (cur) lines.push(cur);
-    return lines.slice(0, 2);
+    const lines = []; let cur = "";
+    for (const w of text.split(/\s+/)) { const t2 = cur ? `${cur} ${w}` : w; if (ctx.measureText(t2).width > max && cur) { lines.push(cur); cur = w; } else cur = t2; }
+    if (cur) lines.push(cur); return lines.slice(0, 2);
   }
-  function stat(ctx, x, y, w, label, value, accent) {
-    ctx.fillStyle = "rgba(5,10,20,.85)"; roundRect(ctx, x, y, w, 150, 22); ctx.fill();
-    ctx.strokeStyle = accent || "rgba(255,255,255,.12)"; ctx.lineWidth = accent ? 4 : 2; ctx.stroke();
-    ctx.fillStyle = "#9aa6bf"; ctx.font = "800 24px Inter"; ctx.fillText(label, x + 30, y + 50);
-    ctx.fillStyle = accent || "#f4f1e6"; ctx.font = "700 58px 'JetBrains Mono'"; ctx.fillText(value, x + 30, y + 118);
+  function stat(ctx, x, y, w, label, value, color) {
+    ctx.fillStyle = "#121317"; rr(ctx, x, y, w, 150, 22); ctx.fill();
+    ctx.strokeStyle = color ? color : "#2e3038"; ctx.lineWidth = color ? 3 : 2; ctx.stroke();
+    ctx.fillStyle = MUTED; ctx.font = "700 24px Inter"; ctx.fillText(label, x + 30, y + 52);
+    ctx.fillStyle = color || INK; ctx.font = "700 58px 'JetBrains Mono'"; ctx.fillText(value, x + 30, y + 120);
   }
-  function footer(ctx, W, H, right) {
-    ctx.fillStyle = "#9aa6bf"; ctx.font = "600 28px Inter";
-    ctx.fillText(handle, 80, H - 60);
-    ctx.textAlign = "right"; ctx.fillText(right, W - 80, H - 60); ctx.textAlign = "left";
+  function foot(ctx, W, H, right) {
+    ctx.fillStyle = MUTED; ctx.font = "600 26px Inter"; ctx.textAlign = "right"; ctx.fillText(right, W - 80, H - 64); ctx.textAlign = "left";
+    ctx.fillText(today().toUpperCase(), 80, H - 64);
   }
-
-  async function drawCall(s) {
+  async function drawCall(s, v) {
     await fontsReady;
     const c = $("card"), ctx = c.getContext("2d"), W = c.width, H = c.height;
     base(ctx, W, H);
-    ctx.textAlign = "right"; ctx.fillStyle = "#9aa6bf"; ctx.font = "600 28px Inter"; ctx.fillText(today().toUpperCase(), W - 80, 112); ctx.textAlign = "left";
-    const size = fit(ctx, s.display, W - 160, 150);
-    goldText(ctx, s.display, 80, 340, size);
-    ctx.fillStyle = "#f4f1e6"; ctx.font = "600 44px Inter";
-    wrap(ctx, s.thesis || "Your one-line thesis", W - 160).forEach((l, i) => ctx.fillText(l, 80, 420 + i * 58));
+    ctx.fillStyle = INK; fit(ctx, v.display, W - 160, 140, 900); ctx.fillText(v.display, 80, 330);
+    ctx.fillStyle = "#c9ccd3"; ctx.font = "500 42px Inter";
+    wrap(ctx, s.thesis || "Your one-line thesis", W - 160).forEach((l, i) => ctx.fillText(l, 80, 410 + i * 56));
     const w = (W - 160 - 40) / 3;
-    stat(ctx, 80, 560, w, "CALLED AT", fmt(s.mcN));
-    stat(ctx, 80 + w + 20, 560, w, `TARGET ${mult(s.mcN, s.tgN)}`.trim(), fmt(s.tgN), "#2bff88");
-    stat(ctx, 80 + 2 * (w + 20), 560, w, "OUT BELOW", fmt(s.stN), "#ff6b7a");
-    footer(ctx, W, H, `${HOLD(s).toUpperCase()} · NFA`);
+    stat(ctx, 80, 560, w, "CALLED AT", R.fmt(v.mcN));
+    stat(ctx, 80 + w + 20, 560, w, `TARGET ${R.mult(v.mcN, v.tgN)}`.trim(), R.fmt(v.tgN), MINT);
+    stat(ctx, 80 + 2 * (w + 20), 560, w, "OUT BELOW", R.fmt(v.stN), RED);
+    foot(ctx, W, H, `${v.hold.toUpperCase()} · NFA`);
   }
-
-  async function drawReceipt(entry, kind, nowN) {
+  async function drawReceipt(e, kind, nowN) {
     await fontsReady;
     const c = $("rcard"), ctx = c.getContext("2d"), W = c.width, H = c.height;
     base(ctx, W, H);
-    const filled = kind === "filled";
-    const disp = entry.name ? `${entry.name} (${entry.ticker.slice(1)})` : entry.ticker;
-    const size = fit(ctx, disp, W - 160, 130);
-    goldText(ctx, disp, 80, 330, size);
-    ctx.fillStyle = "#9aa6bf"; ctx.font = "600 34px Inter"; ctx.fillText(`Called ${entry.date} at ${fmt(entry.mc)}`, 80, 395);
-    ctx.font = "700 92px 'JetBrains Mono'"; ctx.fillStyle = filled ? "#2bff88" : "#ff6b7a";
-    ctx.fillText(filled ? `${fmt(entry.mc)} → ${fmt(nowN)}` : `Out at ${fmt(entry.stop)}`, 80, 560);
-    if (filled && mult(entry.mc, nowN)) { ctx.font = "900 64px Inter"; ctx.fillStyle = "#f4f1e6"; ctx.fillText(mult(entry.mc, nowN), 80, 660); }
-    // stamp
-    ctx.save(); ctx.translate(W - 310, 610); ctx.rotate(-0.18);
-    ctx.strokeStyle = filled ? "#2bff88" : "#ff4d5e"; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 10; ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 18;
-    roundRect(ctx, -230, -90, 460, 180, 26); ctx.stroke();
-    ctx.font = "900 84px Inter"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(filled ? "FILLED" : "EXPIRED", 0, 4);
+    const filled = kind === "filled", col = filled ? MINT : RED;
+    const disp = e.name ? `${e.name} (${e.ticker.replace(/^\$/, "")})` : e.ticker;
+    ctx.fillStyle = INK; fit(ctx, disp, W - 600, 120, 900); ctx.fillText(disp, 80, 320);
+    ctx.fillStyle = MUTED; ctx.font = "600 34px Inter"; ctx.fillText(`Called ${e.date} at ${R.fmt(e.mc)}`, 80, 385);
+    ctx.font = "700 92px 'JetBrains Mono'"; ctx.fillStyle = col;
+    ctx.fillText(filled ? `${R.fmt(e.mc)} → ${R.fmt(nowN)}` : `Out at ${R.fmt(e.stop)}`, 80, 560);
+    if (filled && R.mult(e.mc, nowN)) { ctx.font = "900 64px Inter"; ctx.fillStyle = INK; ctx.fillText(R.mult(e.mc, nowN), 80, 660); }
+    ctx.save(); ctx.translate(W - 300, 300); ctx.rotate(-0.16);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 9; rr(ctx, -220, -80, 440, 160, 24); ctx.stroke();
+    ctx.font = "900 78px Inter"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(filled ? "FILLED" : "EXPIRED", 0, 4);
     ctx.restore(); ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
-    footer(ctx, W, H, filled ? "PRESCRIPTION FILLED ✓" : "NOT EVERY PATIENT MAKES IT");
+    foot(ctx, W, H, filled ? "PRESCRIPTION FILLED" : "NOT EVERY PATIENT MAKES IT");
   }
 
-  // ---- render composer -------------------------------------------------------------------------
-  function meter(id, barId, text) {
-    const n = xlen(text);
-    $(id).textContent = n;
+  // ---- render --------------------------------------------------------------------------------------
+  function meter(boxId, countId, barId, text) {
+    const n = R.xlen(text);
+    $(countId).textContent = n;
     $(barId).style.width = `${Math.min(100, (n / 280) * 100)}%`;
-    $(id).parentElement.classList.toggle("over", n > 280);
+    document.getElementById(countId).closest(".meter").classList.toggle("over", n > 280);
+    return n;
   }
+  // X shows links shortened to ~23 visible chars: mirror that in the preview.
+  const preview = (text) => esc(text).replace(/https?:\/\/(\S+)/g, (m, rest) => `<span class="u">${rest.length > 26 ? rest.slice(0, 25) + "…" : rest}</span>`);
+  let lastCard = "";
   function render() {
     const s = state();
-    const text = STYLES[style].text(s) + shareLine(s);
-    const useLink = Boolean(s.share) && media === "link";
-    $("media-pick").hidden = !s.share;
-    $("card").hidden = useLink;
-    $("linkcard").hidden = !useLink;
-    $("dl-card").hidden = useLink;
-    if (s.share) { try { $("lc-domain").textContent = new URL(s.share).hostname; } catch { $("lc-domain").textContent = "link"; } $("lc-title").textContent = `${s.display} chart`; }
-    $("order-note").textContent = useLink
-      ? "Order: Post on X → wait for the chart card to appear in the composer → post → reply with the CA → paste your post's link into the ledger."
-      : "Order: download the image → Post on X → attach the image → post → reply with the CA → paste your post's link into the ledger." + (s.share ? " (With an image attached, X hides the link's chart card.)" : "");
-    // X displays links shortened (domain/path…), so mirror that in the preview only.
-    $("post").textContent = text.replace(/https?:\/\/(\S+)/g, (m, rest) => (rest.length > 28 ? rest.slice(0, 27) + "…" : rest));
-    meter("count", "count-bar", text);
-    $("post-x").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
-    $("reply").textContent = replyText(s);
-    drawCall(s);
+    const v = R.view(s);
+    const text = R.postText(style, s);
+    const mode = $("linkmode").value;
+    $("custom").hidden = mode !== "custom";
+    $("linkline").innerHTML = s.link ? `In the post: <b>${esc(s.link)}</b>` : mode === "none" ? "" : "Look up a coin to build the link.";
+
+    // media: the card X will actually show
+    const cardUrl = mode === "fomo" && s.ca && s.chain ? R.fomoCardUrl(s.chain, s.ca) : "";
+    $("fomo-card").hidden = !cardUrl;
+    if (cardUrl && cardUrl !== lastCard) { lastCard = cardUrl; $("fomo-card").dataset.state = "loading"; $("fomo-card").src = cardUrl; }
+    $("dex-card").hidden = mode !== "dex" || !s.link;
+    if (mode === "dex") {
+      $("dex-card").href = s.link || "#";
+      $("dex-img").hidden = !found?.og; if (found?.og) $("dex-img").src = found.og;
+    }
+    let domain = ""; try { domain = new URL(s.link).hostname; } catch {}
+    $("custom-card").hidden = mode !== "custom" || !s.link; $("custom-domain").textContent = domain;
+    $("card").hidden = mode !== "none";
+    $("dl-card").hidden = mode !== "none";
+    cardNote(mode, s);
+
+    $("post").innerHTML = preview(text);
+    meter("meter", "count", "bar", text);
+    $("post-x").href = R.intent(text);
+    $("reply").textContent = R.replyText(s) || "Look up a coin and the CA goes here.";
+    $("steps").textContent = mode === "none"
+      ? "Download image → Post on X → attach the image → post → copy reply → reply to yourself with the CA → save to ledger, then paste your post's link into the ledger row."
+      : "Post on X → wait for the card to appear in X's composer → post → copy reply → reply to yourself with the CA → save to ledger, then paste your post's link into the ledger row.";
+    if (mode === "none") drawCall(s, v);
   }
+  function cardNote(mode, s) {
+    const n = $("card-note"); n.className = "note";
+    if (mode === "fomo") {
+      if (!s.ca || !s.chain) { n.textContent = "The FOMO chart card shows here after a lookup."; return; }
+      const st = $("fomo-card").dataset.state;
+      if (st === "generic") { n.className = "note warn"; n.textContent = `FOMO has no chart card for ${chainName(s.chain)} coins, so X would show FOMO's ad. Pick DexScreener or your Rx image instead.`; }
+      else if (st === "error") { n.className = "note warn"; n.textContent = "FOMO's card didn't load. Check your connection, or pick another link."; }
+      else n.textContent = "This is FOMO's live card, the one X will show. If you attach an image on X, the card disappears.";
+    } else if (mode === "dex") n.textContent = found?.og ? "DexScreener's card for this coin." : "X will show DexScreener's preview for this page.";
+    else if (mode === "custom") n.textContent = "X shows whatever preview that site provides.";
+    else n.textContent = "Download this image and attach it on X.";
+  }
+  $("fomo-card").addEventListener("load", (e) => { e.target.dataset.state = e.target.naturalHeight === R.FOMO_CARD_H ? "ok" : "generic"; cardNote($("linkmode").value, state()); });
+  $("fomo-card").addEventListener("error", (e) => { e.target.dataset.state = "error"; cardNote($("linkmode").value, state()); });
+
   async function copy(text, btn) {
     const old = btn.textContent;
-    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; } catch { btn.textContent = "Copy failed"; }
-    setTimeout(() => (btn.textContent = old), 1400);
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied ✓"; } catch { btn.textContent = "Copy blocked: select and copy by hand"; }
+    setTimeout(() => (btn.textContent = old), 1600);
   }
   function download(canvas, name) {
     canvas.toBlob((b) => {
@@ -231,109 +269,87 @@
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, "image/png");
   }
-  $("copy-post").addEventListener("click", (e) => copy($("post").textContent, e.target));
-  $("copy-reply").addEventListener("click", (e) => copy($("reply").textContent, e.target));
-  $("dl-card").addEventListener("click", () => download($("card"), `rx-${state().tk.slice(1).toLowerCase()}-${Date.now()}.png`));
+  $("copy-post").addEventListener("click", (e) => copy(R.postText(style, state()), e.currentTarget));
+  $("copy-reply").addEventListener("click", (e) => copy(R.replyText(state()), e.currentTarget));
+  $("dl-card").addEventListener("click", () => download($("card"), `rx-${R.view(state()).tk.slice(1).toLowerCase()}.png`));
 
-  // ---- DexScreener lookup ----------------------------------------------------------------------
-  async function dex(chain, ca) {
-    const r = await fetch(`https://api.dexscreener.com/tokens/v1/${encodeURIComponent(chain)}/${encodeURIComponent(ca)}`);
-    if (!r.ok) throw new Error(`DexScreener HTTP ${r.status}`);
-    const pairs = await r.json();
-    if (!Array.isArray(pairs) || !pairs.length) throw new Error("No pairs found on that chain. Check the CA and the chain");
-    return pairs.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0))[0];
-  }
-  $("fetch").addEventListener("click", async () => {
-    const ca = $("ca").value.trim(), chain = $("chain").value.trim() || "solana";
-    if (!ca) { $("lookup").textContent = "Paste a contract address first."; return; }
-    $("lookup").textContent = "Looking up…";
-    try {
-      const p = await dex(chain, ca);
-      const mc = p.marketCap || p.fdv;
-      $("ticker").value = `$${p.baseToken.symbol}`;
-      if (mc) $("mc").value = fmt(mc).slice(1);
-      $("lookup").textContent = `Found ${p.baseToken.name} ($${p.baseToken.symbol}) on ${p.dexId} · MC ${fmt(mc)} · 24h vol ${fmt(p.volume?.h24)} · liq ${fmt(p.liquidity?.usd)}`;
-      persist(); render();
-    } catch (err) {
-      $("lookup").textContent = `Lookup failed: ${err.message}. You can type the details in by hand.`;
-    }
-  });
-
-  // ---- ledger --------------------------------------------------------------------------------------
+  // ---- ledger ------------------------------------------------------------------------------------------
   let ledger = load("rx:ledger", []);
   const saveLedger = () => save("rx:ledger", ledger);
-  $("save").addEventListener("click", () => {
-    const s = state();
-    if (!isFinite(s.mcN) || !isFinite(s.tgN) || !isFinite(s.stN)) { alertInline("Fill in Called at, Target and Out below first (e.g. 2.9M)."); return; }
-    if (!s.thesis) { alertInline("Add the one-line thesis first."); return; }
-    ledger.unshift({ id: Date.now(), ticker: s.tk, name: s.name, ca: s.ca, chain: s.chain || "solana",
-      mc: s.mcN, target: s.tgN, stop: s.stN, thesis: s.thesis, holding: s.holding, date: today(),
-      share: s.share, postUrl: "", status: "open", now: null });
+  function flash(btn, msg) { const old = btn.textContent; btn.textContent = msg; setTimeout(() => (btn.textContent = old), 2600); }
+  $("save").addEventListener("click", (ev) => {
+    const s = state(), v = R.view(s);
+    if (!isFinite(v.mcN) || !isFinite(v.tgN) || !isFinite(v.stN)) return flash(ev.currentTarget, "Fill in Called at, Target and Out below first");
+    if (!s.thesis) return flash(ev.currentTarget, "Add the one-line thesis first");
+    ledger.unshift({ id: Date.now(), ticker: v.tk, name: s.name, ca: s.ca, chain: s.chain, mc: v.mcN, target: v.tgN, stop: v.stN,
+      thesis: s.thesis, holding, date: today(), link: s.link, postUrl: "", status: "open", now: null });
     saveLedger(); renderLedger();
-    alertInline("Saved. After posting, paste the post's link into the ledger row.");
+    flash(ev.currentTarget, "Saved ✓ Paste your post's link into the ledger row");
   });
-  function alertInline(msg) { const b = $("save"); const old = b.textContent; b.textContent = msg; setTimeout(() => (b.textContent = old), 2600); }
-
   function renderLedger() {
     const box = $("ledger");
     const f = ledger.filter((e) => e.status === "filled").length, x = ledger.filter((e) => e.status === "expired").length;
-    $("record").textContent = ledger.length ? `${ledger.length} calls · ${f} ✅ · ${x} ❌ · ${ledger.length - f - x} open` : "";
-    if (!ledger.length) { box.innerHTML = `<div class="empty">No calls yet. Write one above and hit “Save call to ledger.”</div>`; return; }
+    $("record").textContent = ledger.length ? `${ledger.length} calls · ${f} filled · ${x} expired · ${ledger.length - f - x} open` : "";
+    if (!ledger.length) { box.innerHTML = `<div class="empty">No calls yet. Write one above and save it.</div>`; return; }
     box.innerHTML = "";
     for (const e of ledger) {
       const row = document.createElement("div");
-      row.className = "lrow";
-      const hint = e.now == null ? "" : e.now >= e.target ? `<span class="hint">Target hit · write the ✅</span>` : e.now <= e.stop ? `<span class="hint bad">Below stop · write the ❌</span>` : `<span class="hint" style="color:#9aa6bf">${mult(e.mc, e.now)} so far</span>`;
+      row.className = "lrow"; row.dataset.id = e.id;
+      const hint = e.checkErr ? `<span class="hint bad">${esc(e.checkErr)}</span>`
+        : e.now == null ? "" : e.now >= e.target ? `<span class="hint">Target hit: post the ✅</span>`
+        : e.now <= e.stop ? `<span class="hint bad">Below your exit: post the ❌</span>` : `<span class="hint mid">${R.mult(e.mc, e.now)} so far</span>`;
+      const disp = e.name ? `${e.name} (${e.ticker.replace(/^\$/, "")})` : e.ticker;
       row.innerHTML = `
-        <div><span class="tk">${esc(e.name ? `${e.name} (${e.ticker.slice(1)})` : e.ticker)}</span><span class="k">${esc(e.date)} · ${e.holding === "Y" ? "holding" : "not holding"}</span></div>
-        <div><span class="k">Called</span><span class="v">${fmt(e.mc)}</span></div>
-        <div><span class="k">Target</span><span class="v">${fmt(e.target)}</span></div>
-        <div><span class="k">Stop</span><span class="v">${fmt(e.stop)}</span></div>
-        <div><span class="k">Now</span><span class="v">${e.now == null ? "–" : fmt(e.now)}</span>${hint}</div>
-        <div><input placeholder="Paste your post's X link" value="${esc(e.postUrl)}" /></div>
+        <div><span class="tk">${esc(disp)}</span><span class="k">${esc(e.date)} · ${esc(chainName(e.chain || "?"))} · ${e.holding === "Y" ? "holding" : "not holding"}</span></div>
+        <div><span class="k">Called</span><span class="v">${R.fmt(e.mc)}</span></div>
+        <div><span class="k">Target</span><span class="v">${R.fmt(e.target)}</span></div>
+        <div><span class="k">Exit</span><span class="v">${R.fmt(e.stop)}</span></div>
+        <div><span class="k">Now</span><span class="v">${e.now == null ? "–" : R.fmt(e.now)}</span>${hint}</div>
+        <div><input placeholder="Paste your post's X link" value="${esc(e.postUrl)}" spellcheck="false" /></div>
         <div class="acts"><span class="status ${e.status}">${e.status}</span></div>`;
       row.querySelector("input").addEventListener("change", (ev) => { e.postUrl = ev.target.value.trim(); saveLedger(); });
       const acts = row.querySelector(".acts");
-      const mk = (label, cls, fn) => { const b = Object.assign(document.createElement("button"), { className: `btn small ${cls}`, textContent: label }); b.addEventListener("click", fn); acts.append(b); };
-      if (e.ca) mk("Check", "ghost", () => check(e));
+      const mk = (label, cls, fn) => { const b = Object.assign(document.createElement("button"), { className: `btn small ${cls}`, textContent: label, type: "button" }); b.addEventListener("click", fn); acts.append(b); return b; };
+      if (e.ca) mk("Check", "", () => check(e));
       mk("✅ Filled", "", () => openReceipt(e, "filled"));
-      mk("❌ Expired", "ghost", () => openReceipt(e, "expired"));
-      mk("✕", "ghost", () => { if (row.dataset.confirm) { ledger = ledger.filter((x) => x !== e); saveLedger(); renderLedger(); } else { row.dataset.confirm = "1"; acts.lastChild.textContent = "Sure?"; } });
+      mk("❌ Expired", "", () => openReceipt(e, "expired"));
+      const del = mk("✕", "bad", () => { if (del.dataset.sure) { ledger = ledger.filter((y) => y !== e); saveLedger(); renderLedger(); } else { del.dataset.sure = "1"; del.textContent = "Delete?"; } });
       box.append(row);
     }
   }
-  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   async function check(e) {
-    try { const p = await dex(e.chain, e.ca); e.now = p.marketCap || p.fdv || null; e.checkErr = ""; }
+    try { const r = await R.lookup(fetch, { ca: e.ca, chain: e.chain || "auto" }); e.now = r.mc || null; e.checkErr = ""; }
     catch (err) { e.checkErr = err.message; }
     saveLedger(); renderLedger();
   }
-  $("check-all").addEventListener("click", async () => { for (const e of ledger.filter((x) => x.status === "open" && x.ca)) await check(e); });
+  $("check-all").addEventListener("click", async (ev) => {
+    const open = ledger.filter((y) => y.status === "open" && y.ca);
+    if (!open.length) return flash(ev.currentTarget, "Nothing open to check");
+    for (const e of open) await check(e);
+  });
 
-  // ---- receipts ------------------------------------------------------------------------------------
+  // ---- receipts ------------------------------------------------------------------------------------------
   function openReceipt(e, kind) {
     e.status = kind; saveLedger(); renderLedger();
-    const disp = e.name ? `${e.name} (${e.ticker.slice(1)})` : e.ticker;
     const nowN = kind === "filled" ? (e.now && e.now >= e.target ? e.now : e.target) : e.stop;
-    const text = kind === "filled"
-      ? `Prescription filled ✅\n\n${disp}\n${fmt(e.mc)} → ${fmt(nowN)}${mult(e.mc, nowN) ? ` (${mult(e.mc, nowN)})` : ""}\n\nCalled ${e.date} 🩺`
-      : `Prescription expired ❌\n\n${disp} lost ${fmt(e.stop)}. I'm out.\nCalled at ${fmt(e.mc)} on ${e.date}.\n\nNot every patient makes it 🩺`;
+    const text = R.receiptText(kind, e, nowN);
     $("receipt-panel").hidden = false;
-    $("receipt-title").textContent = kind === "filled" ? "Receipt · Prescription filled ✅" : "Receipt · Prescription expired ❌";
+    $("receipt-title").textContent = kind === "filled" ? "Receipt: Prescription filled ✅" : "Receipt: Prescription expired ❌";
     $("receipt").textContent = text;
-    meter("rcount", "rcount-bar", text + (e.postUrl ? " https://x.com/q" : ""));
-    $("post-receipt").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}${e.postUrl ? `&url=${encodeURIComponent(e.postUrl)}` : ""}`;
+    meter(null, "rcount", "rbar", text + (e.postUrl ? " https://x.com/q" : ""));
+    $("post-receipt").href = R.intent(text, e.postUrl);
     $("receipt-note").textContent = e.postUrl
-      ? "Your original post's link is attached, so X shows this as a quote of your call."
-      : "Tip: paste your original post's link into the ledger row first, so the receipt quotes your call.";
-    $("copy-receipt").onclick = (ev) => copy(text, ev.target);
-    $("dl-rcard").onclick = () => download($("rcard"), `rx-${kind}-${e.ticker.slice(1).toLowerCase()}.png`);
+      ? "Your original post is attached, so X shows this as a quote of your call."
+      : "Paste your original post's link into the ledger row first, so this quotes your call.";
+    $("copy-receipt").onclick = (ev) => copy(text, ev.currentTarget);
+    $("dl-rcard").onclick = () => download($("rcard"), `rx-${kind}-${e.ticker.replace(/^\$/, "").toLowerCase()}.png`);
     drawReceipt(e, kind, nowN);
     $("receipt-panel").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
+  applyLinks();
   render();
   renderLedger();
-  // rx.html#receipt reopens the latest ledger entry's receipt
+  if (found) setFound("ok", `✓ <b>$${esc(found.symbol)}</b><span class="tag">${esc(chainName(found.chain))}</span> · MC ${R.fmt(found.mc)} when looked up. Hit Look up to refresh.`);
   if (location.hash === "#receipt" && ledger[0]) openReceipt(ledger[0], ledger[0].status === "expired" ? "expired" : "filled");
 })();

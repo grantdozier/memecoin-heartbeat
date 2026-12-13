@@ -1,0 +1,9 @@
+{
+  "name": "memecoin-heartbeat",
+  "private": true,
+  "description": "Static site + Rx Desk. No dependencies; the Worker has its own package.json in worker/.",
+  "scripts": {
+    "test": "node --test tests/",
+    "test:offline": "node --test tests/rx-core.test.js"
+  }
+}

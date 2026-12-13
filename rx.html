@@ -8,132 +8,131 @@
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="floor.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="rx.css" />
 </head>
 <body>
   <header class="top">
-    <div class="rx-mark">℞</div>
-    <div>
-      <h1 class="gold">Rx Desk</h1>
-      <p class="muted">Write the call. Post it. Come back for the receipt.</p>
-    </div>
-    <a class="rx-link" href="floor.html">← Floor</a>
+    <div class="brand"><div class="mark">℞</div><div><h1>Rx Desk</h1><p>Write the call. Post it. Come back for the receipt.</p></div></div>
+    <nav class="toplinks">
+      <a id="link-x" target="_blank" rel="noopener">X profile</a>
+      <a id="link-fomo" target="_blank" rel="noopener">FOMO</a>
+      <a href="floor.html">Floor</a>
+    </nav>
   </header>
 
-  <main class="rx-grid">
-    <!-- ======= composer ======= -->
+  <main class="grid">
+    <!-- ================= composer ================= -->
     <section class="panel">
-      <h2>1 · The patient</h2>
-      <div class="field-row">
-        <label class="f grow">Contract address<input id="ca" placeholder="Paste CA — auto-fills from DexScreener" spellcheck="false" /></label>
-        <label class="f">Chain<input id="chain" list="chains" value="solana" spellcheck="false" /></label>
-        <button id="fetch" class="btn">Look up</button>
+      <div class="step"><span>1</span>Coin</div>
+      <div class="row">
+        <input id="coin" class="grow" placeholder="Paste a CA, or a FOMO / DexScreener / pump.fun link" spellcheck="false" autocomplete="off" />
+        <select id="chain" aria-label="Chain"></select>
+        <button id="lookup" class="btn">Look up</button>
       </div>
-      <datalist id="chains"><option>solana</option><option>base</option><option>ethereum</option><option>bsc</option><option>arbitrum</option><option>robinhood</option></datalist>
-      <p id="lookup" class="muted small"></p>
-      <label class="f">Share link (FOMO, DexScreener…) — X turns it into the chart card<input id="share" placeholder="https://fomo.family/coin?address=…" spellcheck="false" /></label>
+      <div id="found" class="found" data-state="idle">Paste anything: the chain is detected automatically.</div>
 
-      <div class="field-row">
-        <label class="f">Ticker<input id="ticker" placeholder="$TICKER" /></label>
-        <label class="f">Name (for clashing tickers)<input id="name" placeholder="optional" /></label>
+      <div class="step"><span>2</span>The call</div>
+      <div class="row">
+        <label class="f">Ticker<input id="ticker" placeholder="$TICKER" autocomplete="off" /></label>
+        <label class="f grow"><span>Name <em>· only if another coin shares the ticker</em></span><input id="name" placeholder="e.g. Heartbeat" autocomplete="off" /></label>
       </div>
-      <div class="field-row">
-        <label class="f">Called at (MC)<input id="mc" placeholder="2.9M" /></label>
-        <label class="f">Target<input id="target" placeholder="4M" /></label>
-        <label class="f">Out below<input id="stop" placeholder="2.2M" /></label>
+      <div class="row three">
+        <label class="f">Called at (MC)<input id="mc" placeholder="2.9M" autocomplete="off" /></label>
+        <label class="f">Target<input id="target" placeholder="4M" autocomplete="off" />
+          <span class="chips" data-for="target"><button data-x="2">2x</button><button data-x="3">3x</button><button data-x="5">5x</button><button data-x="10">10x</button></span></label>
+        <label class="f">Out below<input id="stop" placeholder="2.2M" autocomplete="off" />
+          <span class="chips" data-for="stop"><button data-x="0.8">-20%</button><button data-x="0.7">-30%</button><button data-x="0.5">-50%</button></span></label>
       </div>
+      <label class="f">Thesis, one line<input id="thesis" maxlength="120" placeholder="AI meme paired w/ tokenized ANT on RH Chain" /></label>
+      <label class="f"><span>Second line <em>· optional</em></span><input id="thesis2" maxlength="90" placeholder="ZCAT team. Content is elite." /></label>
+      <div class="f">Holding?<div class="seg" id="holding"><button data-v="Y">Holding</button><button data-v="N">Not holding</button></div></div>
 
-      <h2>2 · Diagnosis</h2>
-      <label class="f">The one-line thesis<input id="thesis" maxlength="120" placeholder="AI meme paired with tokenized ANT on RH Chain" /></label>
-      <label class="f">Second line (optional)<input id="thesis2" maxlength="90" placeholder="ZCAT team. Content is elite." /></label>
+      <div class="step"><span>3</span>Link in the post</div>
+      <select id="linkmode" class="wide">
+        <option value="fomo">FOMO chart card, with your ref code</option>
+        <option value="dex">DexScreener chart card</option>
+        <option value="custom">My own link</option>
+        <option value="none">No link: attach my Rx image instead</option>
+      </select>
+      <input id="custom" class="wide" placeholder="Paste the link (FOMO links get your ref code added)" spellcheck="false" hidden />
+      <div id="linkline" class="linkline"></div>
 
-      <div class="field-row">
-        <div class="f">Holding?
-          <div class="seg" id="holding"><button data-v="Y" class="on">Yes</button><button data-v="N">No</button></div>
-        </div>
-        <label class="f grow">Referral link for the CA reply (optional)<input id="ref" placeholder="https://… (marked “ref” automatically)" /></label>
-      </div>
-
-      <h2>3 · Style</h2>
+      <div class="step"><span>4</span>Style</div>
       <div class="styles" id="styles"></div>
     </section>
 
-    <!-- ======= output ======= -->
+    <!-- ================= preview ================= -->
     <section class="panel sticky">
-      <h2>The post</h2>
       <div class="xcard">
-        <div class="xhead"><img src="assets/logo.svg" alt="" /><div><b id="x-sign">Dr. Beats</b><span id="x-handle">@drbeatscrypto</span></div></div>
+        <div class="xhead"><div class="avatar">℞</div><div><b class="sign">Dr. Beats</b><span class="handle">@drbeatscrypto</span></div></div>
         <pre id="post" class="xtext"></pre>
-        <canvas id="card" width="1600" height="900" class="xmedia"></canvas>
-        <div id="linkcard" class="linkcard" hidden><div class="lc-chart"><svg viewBox="0 0 300 90" preserveAspectRatio="none"><path d="M0 70 L30 62 L55 66 L80 48 L105 54 L130 34 L160 40 L185 22 L215 30 L240 14 L270 20 L300 6" fill="none" stroke="#2bff88" stroke-width="3"/></svg><span>Live chart card from the link</span></div><div class="lc-meta"><span id="lc-domain">fomo.family</span><b id="lc-title">Token chart</b></div></div>
-      </div>
-      <div class="field-row media-pick" id="media-pick" hidden>
-        <div class="f">Show on X
-          <div class="seg" id="media"><button data-v="link" class="on">FOMO chart card</button><button data-v="image">My Rx image</button></div>
+        <div class="media">
+          <img id="fomo-card" alt="FOMO chart card" hidden />
+          <a id="dex-card" class="linkcard" hidden><img id="dex-img" alt="" hidden /><span class="lc-domain">dexscreener.com</span></a>
+          <div id="custom-card" class="linkcard plain" hidden><span class="lc-domain" id="custom-domain"></span><span>X shows this site's own link preview</span></div>
+          <canvas id="card" width="1600" height="900" hidden></canvas>
         </div>
       </div>
-      <div class="meter"><span id="count">0</span>/280<i id="count-bar"></i></div>
-      <div class="row">
-        <a id="post-x" class="btn" target="_blank" rel="noopener">Post on X</a>
-        <button id="copy-post" class="btn ghost">Copy text</button>
-        <button id="dl-card" class="btn ghost">Download image</button>
+      <div id="card-note" class="note"></div>
+      <div class="meter" id="meter"><span><b id="count">0</b>/280</span><i><s id="bar"></s></i></div>
+      <div class="actions">
+        <a id="post-x" class="btn primary" target="_blank" rel="noopener">Post on X</a>
+        <button id="copy-post" class="btn">Copy text</button>
+        <button id="dl-card" class="btn" hidden>Download image</button>
       </div>
       <div class="reply">
-        <div class="muted small">First reply (CA):</div>
-        <pre id="reply" class="xtext small-pre"></pre>
-        <button id="copy-reply" class="btn ghost small">Copy reply</button>
+        <div class="label">First reply</div>
+        <pre id="reply" class="mono"></pre>
+        <button id="copy-reply" class="btn small">Copy reply</button>
       </div>
-      <button id="save" class="btn wide">Save call to ledger</button>
-      <p class="muted small" id="order-note"></p>
+      <button id="save" class="btn primary wide">Save call to ledger</button>
+      <p id="steps" class="note"></p>
     </section>
 
-    <!-- ======= ledger ======= -->
-    <section class="panel span-all">
-      <div class="panel-head">
-        <h2>Ledger</h2>
-        <span id="record" class="record"></span>
-        <button id="check-all" class="btn small" style="margin-left:auto">Check all</button>
-      </div>
+    <!-- ================= ledger ================= -->
+    <section class="panel span">
+      <div class="head"><h2>Ledger</h2><span id="record" class="record"></span><button id="check-all" class="btn small">Check all</button></div>
       <div id="ledger" class="ledger"></div>
     </section>
 
-    <!-- ======= receipt ======= -->
-    <section class="panel span-all" id="receipt-panel" hidden>
-      <h2 id="receipt-title">Receipt</h2>
-      <div class="receipt-grid">
+    <!-- ================= receipt ================= -->
+    <section class="panel span" id="receipt-panel" hidden>
+      <div class="head"><h2 id="receipt-title">Receipt</h2></div>
+      <div class="receipt">
         <div class="xcard">
-          <div class="xhead"><img src="assets/logo.svg" alt="" /><div><b class="sign2">Dr. Beats</b><span class="handle2">@drbeatscrypto</span></div></div>
+          <div class="xhead"><div class="avatar">℞</div><div><b class="sign">Dr. Beats</b><span class="handle">@drbeatscrypto</span></div></div>
           <pre id="receipt" class="xtext"></pre>
-          <canvas id="rcard" width="1600" height="900" class="xmedia"></canvas>
+          <div class="media"><canvas id="rcard" width="1600" height="900"></canvas></div>
         </div>
         <div>
-          <div class="meter"><span id="rcount">0</span>/280<i id="rcount-bar"></i></div>
-          <div class="row">
-            <a id="post-receipt" class="btn" target="_blank" rel="noopener">Quote-post on X</a>
-            <button id="copy-receipt" class="btn ghost">Copy text</button>
-            <button id="dl-rcard" class="btn ghost">Download image</button>
+          <div class="meter"><span><b id="rcount">0</b>/280</span><i><s id="rbar"></s></i></div>
+          <div class="actions">
+            <a id="post-receipt" class="btn primary" target="_blank" rel="noopener">Quote-post on X</a>
+            <button id="copy-receipt" class="btn">Copy text</button>
+            <button id="dl-rcard" class="btn">Download image</button>
           </div>
-          <p id="receipt-note" class="muted small"></p>
+          <p id="receipt-note" class="note"></p>
         </div>
       </div>
     </section>
 
-    <section class="panel span-all">
-      <details>
-        <summary>⚙️ Card signature</summary>
-        <div class="field-row">
-          <label class="f">Signature<input id="sign" /></label>
-          <label class="f">Handle<input id="handle" /></label>
-        </div>
-      </details>
+    <!-- ================= settings ================= -->
+    <section class="panel span">
+      <div class="head"><h2>Your links</h2><span class="note">Saved in this browser. Defaults come from config.js.</span></div>
+      <div class="row">
+        <label class="f">Name on cards<input id="set-sign" /></label>
+        <label class="f">X handle<input id="set-handle" placeholder="@handle" /></label>
+        <label class="f">FOMO ref code<input id="set-ref" placeholder="your code" /></label>
+        <label class="f grow"><span>Extra link in the reply <em>· optional</em></span><input id="set-replylink" placeholder="https://…" spellcheck="false" /></label>
+      </div>
     </section>
   </main>
 
-  <footer class="muted small">Every call has an exit level and says whether you hold. Post the ❌ receipts too: that's what makes your ✅ posts believable.</footer>
+  <footer>Every call gets a target, an exit, and says whether you hold. Post the ❌ receipts too: they're what makes the ✅ ones believable.</footer>
 
   <script src="config.js"></script>
+  <script src="rx-core.js"></script>
   <script src="rx.js"></script>
 </body>
 </html>

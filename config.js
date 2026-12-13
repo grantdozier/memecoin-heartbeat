@@ -10,6 +10,7 @@ window.HEARTBEAT_CONFIG = {
   SITE_URL: "https://grantdozier.github.io/memecoin-heartbeat/",
   RX_SIGN: "Dr. Beats",           // signature on Rx cards (editable on the Rx Desk too)
   X_HANDLE: "@drbeatscrypto",     // shown on Rx cards
+  FOMO_REF: "notoriousGIL",       // your FOMO referral code: added to every FOMO link the Rx Desk builds
   RPC_URL: "https://api.mainnet-beta.solana.com", // floor analyst falls back to this when API_URL is empty
   LINKS: {
     pumpfun: "",              // https://pump.fun/coin/<MINT>
