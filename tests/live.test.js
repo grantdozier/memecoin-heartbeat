@@ -1,5 +1,5 @@
 // Live tests: real DexScreener lookups and real FOMO chart cards for one coin per chain.
-// Needs internet. Skip with RX_OFFLINE=1.   Run: node --test tests/
+// Needs internet. Skip with RX_OFFLINE=1.   Run: npm test
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("../rx-core.js");

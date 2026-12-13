@@ -1,5 +1,5 @@
 // Offline unit tests for the Rx Desk core: every input type and chain, no network.
-// Run: node --test tests/
+// Run: npm test
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("../rx-core.js");
