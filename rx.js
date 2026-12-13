@@ -277,14 +277,59 @@
   let ledger = load("rx:ledger", []);
   const saveLedger = () => save("rx:ledger", ledger);
   function flash(btn, msg) { const old = btn.textContent; btn.textContent = msg; setTimeout(() => (btn.textContent = old), 2600); }
-  $("save").addEventListener("click", (ev) => {
+  let freshId = null;
+  // Adds the call in the composer. Returns a message; never adds the same open call twice.
+  function addCurrent() {
     const s = state(), v = R.view(s);
-    if (!isFinite(v.mcN) || !isFinite(v.tgN) || !isFinite(v.stN)) return flash(ev.currentTarget, "Fill in Called at, Target and Out below first");
-    if (!s.thesis) return flash(ev.currentTarget, "Add the one-line thesis first");
-    ledger.unshift({ id: Date.now(), ticker: v.tk, name: s.name, ca: s.ca, chain: s.chain, mc: v.mcN, target: v.tgN, stop: v.stN,
-      thesis: s.thesis, holding, date: today(), link: s.link, postUrl: "", status: "open", now: null });
-    saveLedger(); renderLedger();
-    flash(ev.currentTarget, "Saved ✓ Paste your post's link into the ledger row");
+    if (!isFinite(v.mcN) || !isFinite(v.tgN) || !isFinite(v.stN)) return { ok: false, msg: "Not saved: fill in Called at, Target and Out below" };
+    if (!s.ticker) return { ok: false, msg: "Not saved: add the ticker" };
+    const dup = ledger.find((e) => e.status === "open" && e.ticker === v.tk && (e.ca || "") === (s.ca || "") && e.mc === v.mcN && e.target === v.tgN && e.stop === v.stN);
+    if (dup) { freshId = dup.id; renderLedger(); return { ok: true, msg: "Already in the ledger ✓" }; }
+    const e = { id: Date.now(), ticker: v.tk, name: s.name, ca: s.ca, chain: s.chain, mc: v.mcN, target: v.tgN, stop: v.stN,
+      thesis: s.thesis, holding, date: today(), link: s.link, postUrl: "", status: "open", now: null };
+    ledger.unshift(e); freshId = e.id; saveLedger(); renderLedger();
+    return { ok: true, msg: "Saved to the ledger ✓ Paste your post's link into its row" };
+  }
+  $("save").addEventListener("click", (ev) => flash(ev.currentTarget, addCurrent().msg));
+  // Posting = saving. The link still opens X; the ledger row is waiting when you come back.
+  const onPost = () => { const r = addCurrent(); $("post-note").textContent = r.msg; $("post-note").className = r.ok ? "note" : "note warn"; };
+  $("post-x").addEventListener("click", onPost);
+  $("post-x").addEventListener("auxclick", (e) => { if (e.button === 1) onPost(); });
+
+  // ---- add a call you already posted -----------------------------------------------------------
+  const isoToday = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const pastFields = ["ticker", "mc", "target", "stop", "ca", "url"];
+  $("add-past").addEventListener("click", () => { $("past").hidden = !$("past").hidden; if (!$("past").hidden) { $("past-date").value ||= isoToday(); $("past-text").focus(); } });
+  $("past-cancel").addEventListener("click", () => { $("past").hidden = true; });
+  $("past-text").addEventListener("input", () => {
+    const p = R.parseCall($("past-text").value);
+    if (p.ticker) $("past-ticker").value = p.name ? `${p.ticker} (${p.name})` : p.ticker;
+    for (const k of ["mc", "target", "stop"]) if (isFinite(p[k])) $(`past-${k}`).value = R.fmt(p[k]).slice(1);
+    if (p.ca) $("past-ca").value = p.ca;
+    $("past").dataset.holding = p.holding;
+    $("past-msg").textContent = "Check the numbers, then add.";
+  });
+  $("past-add").addEventListener("click", async () => {
+    const tkRaw = $("past-ticker").value.trim();
+    const m = tkRaw.match(/^\$?([A-Za-z0-9]+)\s*(?:\((.+)\))?$/);
+    const mc = R.parseMoney($("past-mc").value), target = R.parseMoney($("past-target").value), stop = R.parseMoney($("past-stop").value);
+    if (!m) { $("past-msg").textContent = "Add the ticker."; return; }
+    if (!isFinite(mc) || !isFinite(target)) { $("past-msg").textContent = "Called at and Target are needed (e.g. 2.9M and 4M)."; return; }
+    const parsed = R.parseInput($("past-ca").value.trim());
+    let ca = parsed.ca || "", chain = parsed.chain || "";
+    $("past-msg").textContent = "Adding…";
+    if (ca || parsed.pair) {
+      try { const r = await R.lookup(fetch, { ...parsed, chain: chain || "auto" }); ca = r.ca; chain = r.chain; }
+      catch (err) { $("past-msg").textContent = `Couldn't find that coin (${err.message}). Added without live checks.`; }
+    }
+    const d = $("past-date").value ? new Date(`${$("past-date").value}T12:00`) : new Date();
+    const e = { id: Date.now(), ticker: "$" + m[1].toUpperCase(), name: m[2] || "", ca, chain: chain === "auto" ? "" : chain, mc, target,
+      stop: isFinite(stop) ? stop : null, thesis: "", holding: $("past").dataset.holding || "Y",
+      date: d.toLocaleDateString("en-US", { month: "short", day: "numeric" }), link: "", postUrl: $("past-url").value.trim(), status: "open", now: null };
+    ledger.unshift(e); freshId = e.id; saveLedger();
+    if (e.ca) await check(e); else renderLedger();
+    ["text", ...pastFields].forEach((k) => ($(`past-${k}`).value = ""));
+    $("past").hidden = true;
   });
   function renderLedger() {
     const box = $("ledger");
@@ -294,7 +339,7 @@
     box.innerHTML = "";
     for (const e of ledger) {
       const row = document.createElement("div");
-      row.className = "lrow"; row.dataset.id = e.id;
+      row.className = e.id === freshId ? "lrow fresh" : "lrow"; row.dataset.id = e.id;
       const hint = e.checkErr ? `<span class="hint bad">${esc(e.checkErr)}</span>`
         : e.now == null ? "" : e.now >= e.target ? `<span class="hint">Target hit: post the ✅</span>`
         : e.now <= e.stop ? `<span class="hint bad">Below your exit: post the ❌</span>` : `<span class="hint mid">${R.mult(e.mc, e.now)} so far</span>`;
@@ -344,7 +389,9 @@
     $("copy-receipt").onclick = (ev) => copy(text, ev.currentTarget);
     $("dl-rcard").onclick = () => download($("rcard"), `rx-${kind}-${e.ticker.replace(/^\$/, "").toLowerCase()}.png`);
     drawReceipt(e, kind, nowN);
-    $("receipt-panel").scrollIntoView({ behavior: "smooth", block: "start" });
+    // only move the page if the receipt is off-screen, and without the smooth-scroll tug
+    const top = $("receipt-panel").getBoundingClientRect().top;
+    if (top > innerHeight - 120 || top < 0) $("receipt-panel").scrollIntoView({ block: "start" });
   }
 
   applyLinks();

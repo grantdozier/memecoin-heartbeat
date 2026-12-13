@@ -32,9 +32,9 @@
   function parseMoney(v) {
     if (v == null) return NaN;
     const s = String(v).trim().toLowerCase().replace(/[$,\s]/g, "").replace(/mc$/, "");
-    const m = s.match(/^(\d+(?:\.\d+)?|\.\d+)(k|m|mm|b|bn)?$/);
+    const m = s.match(/^(\d+(?:\.\d+)?|\.\d+)(k|m|mm|mil|b|bn)?$/);
     if (!m) return NaN;
-    return parseFloat(m[1]) * ({ k: 1e3, m: 1e6, mm: 1e6, b: 1e9, bn: 1e9 }[m[2]] || 1);
+    return parseFloat(m[1]) * ({ k: 1e3, m: 1e6, mm: 1e6, mil: 1e6, b: 1e9, bn: 1e9 }[m[2]] || 1);
   }
   function fmt(n) {
     if (!isFinite(n) || n <= 0) return "—";
@@ -188,8 +188,37 @@
       ? `Prescription filled ✅\n\n${disp}\n${fmt(e.mc)} → ${fmt(nowN)}${mult(e.mc, nowN) ? ` (${mult(e.mc, nowN)})` : ""}\n\nCalled ${e.date} 🩺`
       : `Prescription expired ❌\n\n${disp} lost ${fmt(e.stop)}. I'm out.\nCalled at ${fmt(e.mc)} on ${e.date}.\n\nNot every patient makes it 🩺`;
   }
+  // Reads a call you already posted (any Rx Desk style, or your own wording) back into fields.
+  // Money needs a k/M/B suffix so dates and random numbers aren't mistaken for prices.
+  const MONEY = "\\$?\\s?(\\d+(?:\\.\\d+)?\\s?(?:k|mm|mil|m|bn|b)\\b)";
+  function parseCall(text) {
+    const full = String(text || "").replace(/\u00a0/g, " ");
+    const t = full.replace(/https?:\/\/\S+(\s*\(ref\))?/g, " ");
+    const out = {};
+    const money = (re) => { const m = t.match(re); return m ? parseMoney(m[1].replace(/\s/g, "")) : NaN; };
+    // ranges like "3-4 Mil": keep the low end as the target, the high end is a bonus
+    const rng = t.match(new RegExp("(\\d+(?:\\.\\d+)?)\\s?[-–]\\s?(\\d+(?:\\.\\d+)?)\\s?(k|mm|mil|m|bn|b)\\b", "i"));
+    const named = t.match(/([A-Z][\w.' ]{1,30}?) \(\$?([A-Za-z0-9]{2,15})\)/);
+    const tag = t.match(/\$([A-Za-z][A-Za-z0-9]{1,14})\b/);
+    if (named) { out.name = named[1].trim().replace(/^℞\s*/, ""); out.ticker = "$" + named[2].toUpperCase(); }
+    else if (tag) out.ticker = "$" + tag[1].toUpperCase();
+    const arrow = t.match(new RegExp(MONEY + "\\s*(?:→|->|➡️?|to)\\s*" + MONEY, "i"));
+    if (arrow) { out.mc = parseMoney(arrow[1].replace(/\s/g, "")); out.target = parseMoney(arrow[2].replace(/\s/g, "")); }
+    if (!isFinite(out.mc)) out.mc = money(new RegExp("(?:called at|entry|in at|at|·|mc)\\s*:?\\s*" + MONEY, "i"));
+    if (!isFinite(out.target)) {
+      out.target = rng && new RegExp("(?:target|til|till|until|hold to|holding for|watching for|tp)[^\\n]{0,20}" + rng[0].replace(/[.*+?^${}()|[\]\\]/g, "\\  const intent = (text, quoteUrl)"), "i").test(t)
+        ? parseMoney(rng[1] + rng[3]) : money(new RegExp("(?:target|til|till|until|hold to|holding for|watching for|tp)\\s*:?\\s*" + MONEY, "i"));
+    }
+    out.stop = money(new RegExp("(?:out below|stop|exit below|exit|cut at|sl)\\s*:?\\s*" + MONEY, "i"));
+    out.holding = /not holding|watching|no bag/i.test(t) ? "N" : "Y";
+    const link = (full.match(/https?:\/\/\S+/) || [])[0];
+    const caTxt = (full.replace(/https?:\/\/\S+/g, " ").match(/\b(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,48})\b/) || [])[0];
+    const p = parseInput(link || "");
+    out.ca = p.ca || caTxt || ""; out.chain = p.chain || (caTxt ? guessChain(caTxt) : "auto");
+    return out;
+  }
   const intent = (text, quoteUrl) => `https://x.com/intent/post?text=${encodeURIComponent(text)}${quoteUrl ? `&url=${encodeURIComponent(quoteUrl)}` : ""}`;
 
   return { CHAINS, FOMO_CHAIN_IDS, xlen, parseMoney, fmt, mult, isEvm, isBase58, isAddress, parseInput, guessChain,
-    isRef, withRef, fomoLink, fomoCardUrl, FOMO_CARD_H, dexLink, postLink, lookup, view, STYLES, postText, replyText, receiptText, intent };
+    parseCall, isRef, withRef, fomoLink, fomoCardUrl, FOMO_CARD_H, dexLink, postLink, lookup, view, STYLES, postText, replyText, receiptText, intent };
 });

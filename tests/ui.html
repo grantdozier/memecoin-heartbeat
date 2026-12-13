@@ -138,8 +138,21 @@ const COINS = [
     type("set-ref", "notoriousGIL");
   });
 
-  await t("save, check, then write the filled receipt", async () => {
+  await t("Post on X saves the call to the ledger, and only once", async () => {
+    const a = $("post-x");
+    a.addEventListener("click", (e) => e.preventDefault()); // don't actually open X during the test
+    a.click(); await sleep(100);
+    ok(D.querySelectorAll(".lrow").length === 1, `${D.querySelectorAll(".lrow").length} rows after posting`);
+    ok(D.querySelector(".lrow").classList.contains("fresh"), "new row not highlighted");
+    ok($("post-note").textContent.includes("Saved"), $("post-note").textContent);
+    a.click(); await sleep(100);
+    ok(D.querySelectorAll(".lrow").length === 1, "posting twice made a duplicate");
+    ok($("post-note").textContent.includes("Already"), $("post-note").textContent);
     $("save").click(); await sleep(100);
+    ok(D.querySelectorAll(".lrow").length === 1, "the save button after posting made a duplicate");
+  });
+
+  await t("save, check, then write the filled receipt", async () => {
     const row = await waitFor(() => D.querySelector(".lrow"), 3000, "ledger row");
     row.querySelector("input").value = "https://x.com/drbeatscrypto/status/123";
     row.querySelector("input").dispatchEvent(new W.Event("change"));
@@ -152,11 +165,31 @@ const COINS = [
     ok(Number($("rcount").textContent) <= 280, "receipt too long");
   });
 
-  await t("draft survives a reload", async () => {
+  await t("add a call you already posted (pasted from X)", async () => {
+    $("add-past").click(); await sleep(50);
+    ok(!$("past").hidden, "form didn't open");
+    type("past-text", "℞ $CLAWDE\n\nAI meme paired w/ tokenized ANT on RH Chain\n\n$2.89M → $4M\nOut below $2.2M\n\nHolding · NFA\n\nhttps://fomo.family/tokens/robinhood/0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18?r=notoriousGIL (ref)");
+    ok($("past-ticker").value === "$CLAWDE", $("past-ticker").value);
+    ok($("past-mc").value === "2.89M" && $("past-target").value === "4M" && $("past-stop").value === "2.2M", "numbers not read");
+    ok($("past-ca").value === "0x9FaE5C14252275BEA63CB5bCaAc9793cd87C1E18", "CA not read from the link");
+    type("past-url", "https://x.com/drbeatscrypto/status/999");
+    $("past-add").click();
+    await waitFor(() => D.querySelectorAll(".lrow").length === 2 && /\$\d/.test(D.querySelector(".lrow").children[4].textContent), 25000, "row with live MC");
+    const row = D.querySelector(".lrow");
+    ok(row.textContent.includes("$CLAWDE") && row.textContent.includes("Robinhood"), row.textContent);
+    ok(row.querySelector("input").value.endsWith("/status/999"), "post link not saved");
+    ok($("past").hidden, "form didn't close");
+  });
+
+  await t("no sticky panels (the scrolling fix)", async () => {
+    ok(![...D.querySelectorAll(".panel")].some((p) => W.getComputedStyle(p).position === "sticky"), "a panel is sticky");
+  });
+
+  await t("draft and ledger survive a reload", async () => {
     await openPage();
     ok($("ticker").value === "$BEAT", `ticker after reload: ${$("ticker").value}`);
     ok($("chain").value === "solana", `chain after reload: ${$("chain").value}`);
-    ok(D.querySelectorAll(".lrow").length === 1, "ledger lost");
+    ok(D.querySelectorAll(".lrow").length === 2, `ledger has ${D.querySelectorAll(".lrow").length} rows`);
   });
 
   document.getElementById("out").textContent = JSON.stringify(results, null, 2);

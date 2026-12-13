@@ -63,7 +63,7 @@
     </section>
 
     <!-- ================= preview ================= -->
-    <section class="panel sticky">
+    <section class="panel">
       <div class="xcard">
         <div class="xhead"><div class="avatar">℞</div><div><b class="sign">Dr. Beats</b><span class="handle">@drbeatscrypto</span></div></div>
         <pre id="post" class="xtext"></pre>
@@ -81,18 +81,34 @@
         <button id="copy-post" class="btn">Copy text</button>
         <button id="dl-card" class="btn" hidden>Download image</button>
       </div>
+      <p id="post-note" class="note"></p>
       <div class="reply">
         <div class="label">First reply</div>
         <pre id="reply" class="mono"></pre>
         <button id="copy-reply" class="btn small">Copy reply</button>
       </div>
-      <button id="save" class="btn primary wide">Save call to ledger</button>
+      <button id="save" class="btn wide">Save to ledger without posting</button>
       <p id="steps" class="note"></p>
     </section>
 
     <!-- ================= ledger ================= -->
     <section class="panel span">
-      <div class="head"><h2>Ledger</h2><span id="record" class="record"></span><button id="check-all" class="btn small">Check all</button></div>
+      <div class="head"><h2>Ledger</h2><span id="record" class="record"></span><button id="add-past" class="btn small" type="button">+ Add a call you already posted</button><button id="check-all" class="btn small">Check all</button></div>
+      <div id="past" class="past" hidden>
+        <label class="f">Paste the post's text<textarea id="past-text" rows="6" placeholder="Copy the whole post from X and paste it here"></textarea></label>
+        <div class="row">
+          <label class="f">Ticker<input id="past-ticker" placeholder="$TICKER" /></label>
+          <label class="f">Called at<input id="past-mc" placeholder="2.9M" /></label>
+          <label class="f">Target<input id="past-target" placeholder="4M" /></label>
+          <label class="f">Out below<input id="past-stop" placeholder="2.2M" /></label>
+          <label class="f">Posted on<input id="past-date" type="date" /></label>
+        </div>
+        <div class="row">
+          <label class="f grow">Contract address or coin link <em>· needed for Check</em><input id="past-ca" spellcheck="false" /></label>
+          <label class="f grow">Link to your post on X<input id="past-url" placeholder="https://x.com/…/status/…" spellcheck="false" /></label>
+        </div>
+        <div class="actions"><button id="past-add" class="btn primary" type="button">Add to ledger</button><button id="past-cancel" class="btn" type="button">Cancel</button><span id="past-msg" class="note"></span></div>
+      </div>
       <div id="ledger" class="ledger"></div>
     </section>
 

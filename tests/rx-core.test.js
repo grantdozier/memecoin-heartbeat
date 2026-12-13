@@ -194,3 +194,25 @@ test("market cap falls back to FDV when DexScreener has no MC", async () => {
   const r = await R.lookup(fakeFetch([[/tokens\/v1\/base\//, [p]]]), { ca: CA.degen, chain: "base" });
   assert.equal(r.mc, 7.7e6);
 });
+
+// ---- reading back a call you already posted -------------------------------------------------
+test("parseCall reads every Rx Desk style back, plus free-form wording", () => {
+  const link = `https://fomo.family/tokens/robinhood/${CA.clawde}?r=notoriousGIL`;
+  for (const style of Object.keys(R.STYLES)) {
+    const t = R.postText(style, { ...base, name: style === "beat" ? "Clawde" : "", link });
+    const p = R.parseCall(t);
+    assert.equal(p.ticker, "$CLAWDE", `${style}: ticker`);
+    assert.equal(p.mc, 2.89e6, `${style}: called at`);
+    assert.equal(p.target, 4e6, `${style}: target`);
+    assert.equal(p.stop, 2.2e6, `${style}: stop`);
+    assert.equal(p.ca, CA.clawde, `${style}: CA from the link`);
+    assert.equal(p.chain, "robinhood");
+  }
+  const loose = R.parseCall("Prescription: $CLAWDE at 2.89 mil. Buy & hold til 3-4 Mil. NFA");
+  assert.equal(loose.ticker, "$CLAWDE"); assert.equal(loose.mc, 2.89e6); assert.equal(loose.target, 3e6);
+  assert.ok(Number.isNaN(loose.stop), "no stop given");
+  const named = R.parseCall("Heartbeat (BEAT) · $1.44M\nTarget $4M\nStop $1M\nNot holding · NFA");
+  assert.equal(named.name, "Heartbeat"); assert.equal(named.ticker, "$BEAT"); assert.equal(named.holding, "N");
+  assert.equal(R.parseCall(`$PEPE 3B → 6B\nCA: ${CA.pepe}`).ca, CA.pepe);
+  assert.ok(Number.isNaN(R.parseCall("gm, called it on 12/12 at 9").mc), "dates/plain numbers are not prices");
+});

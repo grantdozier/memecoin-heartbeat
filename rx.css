@@ -7,7 +7,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body { background: radial-gradient(1200px 500px at 85% -10%, rgba(62,230,168,.07), transparent 60%), var(--bg); min-height: 100vh; }
-button, input, select { font: inherit; color: inherit; }
+button, textarea { resize: vertical; font-family: inherit; line-height: 1.4; }
+input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; }
 
 /* header */
@@ -26,8 +27,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
 .grid { max-width: 1240px; margin: 0 auto; padding: 16px 24px 40px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .span { grid-column: 1 / -1; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; }
-.sticky { position: sticky; top: 16px; }
-@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } .sticky { position: static; } }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
 
 .step { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin: 22px 0 10px; }
 .step:first-child { margin-top: 0; }
@@ -46,7 +46,7 @@ h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
 .f em { font-style: normal; font-weight: 500; color: var(--dim); }
 input, select { background: var(--panel2); border: 1px solid var(--line); border-radius: 11px; padding: 11px 13px; font-size: 15px; font-weight: 500; outline: none; width: 100%; transition: border-color .15s; }
 input::placeholder { color: var(--dim); }
-input:focus, select:focus { border-color: var(--mint); }
+textarea:focus, input:focus, select:focus { border-color: var(--mint); }
 select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238b8e98' stroke-width='2' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; }
 select option { background: #16171b; color: var(--text); }
 #chain { width: 186px; flex: 0 0 186px; padding-right: 30px; background-position: right 11px center; }
@@ -131,6 +131,9 @@ select option { background: #16171b; color: var(--text); }
 .status { font: 700 11px "JetBrains Mono", monospace; text-transform: uppercase; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line2); color: var(--muted); }
 .status.filled { color: var(--mint); border-color: var(--mint); } .status.expired { color: var(--red); border-color: var(--red); }
 
+.past { background: var(--panel2); border: 1px solid var(--line2); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+.past input, .past textarea { background: var(--panel); }
+.lrow.fresh { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); }
 .receipt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 @media (max-width: 960px) { .receipt { grid-template-columns: 1fr; } }
 
