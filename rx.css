@@ -1,3 +1,4 @@
+[hidden] { display:none !important; }
 .rx-mark { width:64px; height:64px; display:grid; place-items:center; border-radius:18px; font:900 40px Inter, sans-serif; color:#3a1d00;
   background:linear-gradient(180deg,#ffe58a,#f5c542 50%,#d39a1c); box-shadow:0 6px 0 #8a5a06; }
 .rx-grid { max-width:1200px; margin:22px auto 0; padding:0 18px; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:18px; align-items:start; }
@@ -34,6 +35,13 @@
 .meter i { position:absolute; left:0; bottom:0; height:4px; border-radius:3px; background:var(--beat); width:0; transition:width .2s, background .2s; }
 .meter.over { color:#ff4d5e; } .meter.over i { background:#ff4d5e; }
 .reply { margin-top:14px; }
+.linkcard { border:1px solid #2f3336; border-radius:14px; overflow:hidden; }
+.lc-chart { position:relative; height:200px; background:linear-gradient(180deg,#0b1a12,#050a14); }
+.lc-chart svg { position:absolute; inset:20px 0 30px; width:100%; height:calc(100% - 50px); filter:drop-shadow(0 0 6px #2bff88); }
+.lc-chart span { position:absolute; right:12px; bottom:8px; font-size:12px; color:#71767b; }
+.lc-meta { padding:10px 12px; border-top:1px solid #2f3336; }
+.lc-meta span { display:block; color:#71767b; font-size:13px; } .lc-meta b { font-size:15px; }
+.media-pick { margin-top:4px; }
 
 .record { font:700 13px "JetBrains Mono", monospace; color:var(--dim); }
 .ledger { display:grid; gap:10px; margin-top:10px; }

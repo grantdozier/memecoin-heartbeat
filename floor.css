@@ -1,3 +1,4 @@
+[hidden] { display:none !important; }
 :root { --night:#070d1c; --panel:#0d1630; --line:#1d2b4a; --fg:#f4f1e6; --dim:#9aa6bf; --gold:#f5c542; --red:#d7263d; --green:#1f9d55; --beat:#2bff88; }
 * { box-sizing:border-box; }
 body { margin:0; color:var(--fg); font:15px/1.55 Inter, system-ui, sans-serif; background:

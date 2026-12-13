@@ -45,7 +45,7 @@
   applySign();
 
   // ---- form state ----------------------------------------------------------------------
-  const F = ["ca", "chain", "ticker", "name", "mc", "target", "stop", "thesis", "thesis2", "ref"];
+  const F = ["ca", "chain", "ticker", "name", "mc", "target", "stop", "thesis", "thesis2", "ref", "share"];
   const draft = load("rx:draft", {});
   F.forEach((id) => { if (draft[id] != null) $(id).value = draft[id]; $(id).addEventListener("input", () => { persist(); render(); }); });
   let holding = draft.holding || "Y";
@@ -57,7 +57,19 @@
       persist(); render();
     });
   });
-  function persist() { const d = { holding, style }; F.forEach((id) => (d[id] = $(id).value)); save("rx:draft", d); }
+  let media = draft.media || "link";
+  document.querySelectorAll("#media button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.v === media);
+    b.addEventListener("click", () => {
+      media = b.dataset.v;
+      document.querySelectorAll("#media button").forEach((x) => x.classList.toggle("on", x === b));
+      persist(); render();
+    });
+  });
+  // A share link with a referral code gets labeled, so followers know.
+  const isRef = (u) => { try { const p = new URL(u).searchParams; return ["r", "ref", "referral", "invite"].some((k) => p.get(k)); } catch { return false; } };
+  const shareLine = (s) => (s.share ? `\n\n${s.share}${isRef(s.share) ? " (ref)" : ""}` : "");
+  function persist() { const d = { holding, style, media }; F.forEach((id) => (d[id] = $(id).value)); save("rx:draft", d); }
   function state() {
     const v = Object.fromEntries(F.map((id) => [id, $(id).value.trim()]));
     let tk = v.ticker ? (v.ticker.startsWith("$") ? v.ticker : `$${v.ticker}`).toUpperCase() : "$TICKER";
@@ -191,8 +203,18 @@
   }
   function render() {
     const s = state();
-    const text = STYLES[style].text(s);
-    $("post").textContent = text;
+    const text = STYLES[style].text(s) + shareLine(s);
+    const useLink = Boolean(s.share) && media === "link";
+    $("media-pick").hidden = !s.share;
+    $("card").hidden = useLink;
+    $("linkcard").hidden = !useLink;
+    $("dl-card").hidden = useLink;
+    if (s.share) { try { $("lc-domain").textContent = new URL(s.share).hostname; } catch { $("lc-domain").textContent = "link"; } $("lc-title").textContent = `${s.display} chart`; }
+    $("order-note").textContent = useLink
+      ? "Order: Post on X → wait for the chart card to appear in the composer → post → reply with the CA → paste your post's link into the ledger."
+      : "Order: download the image → Post on X → attach the image → post → reply with the CA → paste your post's link into the ledger." + (s.share ? " (With an image attached, X hides the link's chart card.)" : "");
+    // X displays links shortened (domain/path…), so mirror that in the preview only.
+    $("post").textContent = text.replace(/https?:\/\/(\S+)/g, (m, rest) => (rest.length > 28 ? rest.slice(0, 27) + "…" : rest));
     meter("count", "count-bar", text);
     $("post-x").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
     $("reply").textContent = replyText(s);
@@ -246,7 +268,7 @@
     if (!s.thesis) { alertInline("Add the one-line thesis first."); return; }
     ledger.unshift({ id: Date.now(), ticker: s.tk, name: s.name, ca: s.ca, chain: s.chain || "solana",
       mc: s.mcN, target: s.tgN, stop: s.stN, thesis: s.thesis, holding: s.holding, date: today(),
-      postUrl: "", status: "open", now: null });
+      share: s.share, postUrl: "", status: "open", now: null });
     saveLedger(); renderLedger();
     alertInline("Saved. After posting, paste the post's link into the ledger row.");
   });

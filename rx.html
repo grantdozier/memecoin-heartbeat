@@ -33,6 +33,7 @@
       </div>
       <datalist id="chains"><option>solana</option><option>base</option><option>ethereum</option><option>bsc</option><option>arbitrum</option><option>robinhood</option></datalist>
       <p id="lookup" class="muted small"></p>
+      <label class="f">Share link (FOMO, DexScreener…) — X turns it into the chart card<input id="share" placeholder="https://fomo.family/coin?address=…" spellcheck="false" /></label>
 
       <div class="field-row">
         <label class="f">Ticker<input id="ticker" placeholder="$TICKER" /></label>
@@ -66,6 +67,12 @@
         <div class="xhead"><img src="assets/logo.svg" alt="" /><div><b id="x-sign">Dr. Beats</b><span id="x-handle">@drbeatscrypto</span></div></div>
         <pre id="post" class="xtext"></pre>
         <canvas id="card" width="1600" height="900" class="xmedia"></canvas>
+        <div id="linkcard" class="linkcard" hidden><div class="lc-chart"><svg viewBox="0 0 300 90" preserveAspectRatio="none"><path d="M0 70 L30 62 L55 66 L80 48 L105 54 L130 34 L160 40 L185 22 L215 30 L240 14 L270 20 L300 6" fill="none" stroke="#2bff88" stroke-width="3"/></svg><span>Live chart card from the link</span></div><div class="lc-meta"><span id="lc-domain">fomo.family</span><b id="lc-title">Token chart</b></div></div>
+      </div>
+      <div class="field-row media-pick" id="media-pick" hidden>
+        <div class="f">Show on X
+          <div class="seg" id="media"><button data-v="link" class="on">FOMO chart card</button><button data-v="image">My Rx image</button></div>
+        </div>
       </div>
       <div class="meter"><span id="count">0</span>/280<i id="count-bar"></i></div>
       <div class="row">
@@ -79,7 +86,7 @@
         <button id="copy-reply" class="btn ghost small">Copy reply</button>
       </div>
       <button id="save" class="btn wide">Save call to ledger</button>
-      <p class="muted small">Order: download the image → Post on X → attach the image → post → reply with the CA → paste your post's link into the ledger.</p>
+      <p class="muted small" id="order-note"></p>
     </section>
 
     <!-- ======= ledger ======= -->
